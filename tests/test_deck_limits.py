@@ -136,6 +136,36 @@ def test_a_new_preset_takes_the_values_in_the_form():
     assert core.deck_options(b)["new_per_day"] == 20
 
 
+def test_a_preset_can_be_renamed_and_deleted():
+    def refused(fn, *args):
+        try:
+            fn(*args)
+        except ValueError:
+            return True
+        return False
+
+    core = new_core()
+    a, b, c = core.create_deck("A"), core.create_deck("B"), core.create_deck("C")
+    pid = core.new_preset(a, "Klausur", {**core.deck_options(a), "new_per_day": 50})
+    core.save_deck_options(b, {"use_preset": pid})
+    core.save_deck_options(c, {**core.deck_options(c, pid), "preset_id": pid, "new_per_day": 7})  # individual, based on it
+    core.rename_preset(pid, "  Prüfung ")
+    assert core.deck_options(a)["base_preset_name"] == "Prüfung"
+    for bad in ("", "Individuell 5", core.deck_options(a, 1)["base_preset_name"]):
+        assert refused(core.rename_preset, pid, bad), bad
+    assert refused(core.delete_preset, 1)
+
+    core.delete_preset(pid)
+    for deck in (a, b):
+        o = core.deck_options(deck)
+        assert o["preset_id"] == 1 and o["new_per_day"] == 20
+    assert core.deck_options(c)["new_per_day"] == 7  # keeps its own values, now based on the default
+    assert pid not in {p["id"] for p in core.deck_options(a)["presets"]}
+    from muisti.cloud import GONE_CONFIGS
+
+    assert core._col.get_config(GONE_CONFIGS) == [pid]
+
+
 def test_individual_options_are_sent_to_other_devices():
     from muisti import cloud
 

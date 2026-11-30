@@ -822,5 +822,10 @@
  "Lernen (Minuten)": "Estudio (minutos)",
  "Kurze Pause (Minuten)": "Pausa corta (minutos)",
  "Lange Pause (Minuten)": "Pausa larga (minutos)",
- "Lange Pause nach … Runden": "Pausa larga cada … rondas"
+ "Lange Pause nach … Runden": "Pausa larga cada … rondas",
+ "Voreinstellung heißt jetzt „{name}“": "El preajuste ahora se llama «{name}»",
+ "Voreinstellung „{name}“ gelöscht": "Preajuste «{name}» eliminado",
+ "„{name}“ umbenennen": "Renombrar «{name}»",
+ "„{name}“ löschen": "Eliminar «{name}»",
+ "{n} Stapel wechseln auf „{name}“, wirklich löschen?": "{n} mazos pasan a «{name}». ¿Eliminar de verdad?"
 }

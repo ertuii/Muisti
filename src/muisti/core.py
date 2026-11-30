@@ -399,6 +399,29 @@ class Core:
         return self._col.decks.get(deck_id)["conf"]
 
     @_locked
+    def rename_preset(self, preset_id: int, name: str) -> None:
+        name = name.strip()
+        if not name:
+            raise ValueError("Der Name fehlt")
+        # unique: FSRS optimizing finds a preset's cards with preset:"name"
+        if self._HIDDEN_PRESET.fullmatch(name) or any(c["name"] == name for c in self._col.decks.all_config() if c["id"] != preset_id):
+            raise ValueError(f"Den Namen „{name}“ gibt es schon")
+        c = self._col.decks.get_config(preset_id)
+        c["name"] = name
+        self._col.decks.update_config(c)
+
+    @_locked
+    def delete_preset(self, preset_id: int) -> None:
+        """Decks on it move to the default preset; an individual deck based on it falls back in _base_of."""
+        c = self._col.decks.get_config(preset_id)
+        if preset_id == 1 or not c or c["id"] != preset_id or self._HIDDEN_PRESET.fullmatch(c["name"]):
+            raise ValueError("Diese Voreinstellung lässt sich nicht löschen")
+        self._col.decks.remove_config(preset_id)  # a schema change, like deleting a note type: AnkiWeb wants a full sync
+        from .cloud import GONE_CONFIGS  # the next sync removes it on the other devices too
+
+        self._col.set_config(GONE_CONFIGS, [*self._col.get_config(GONE_CONFIGS, []), preset_id])
+
+    @_locked
     def optimize_fsrs(self, deck_id: int) -> dict:
         """Fit FSRS parameters to this preset's review history (needs a few hundred reviews to matter)."""
         info, by_id = self._configs_for(deck_id)

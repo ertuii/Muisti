@@ -126,6 +126,21 @@ cloud.sync(col_a, acc_a)
 cloud.sync(col_b, acc_b)
 assert not col_b.models.get(nt["id"])
 assert col_a.get_config(cloud.GONE_NOTETYPES, None) is None
+
+# so does deleting a preset; B's deck on it comes over on the default preset
+conf = col_a.decks.add_config_returning_id("Klausur")
+on_it = col_a.decks.get(col_a.decks.id("Klausurstapel"))
+on_it["conf"] = conf
+col_a.decks.save(on_it)
+cloud.sync(col_a, acc_a)
+cloud.sync(col_b, acc_b)
+assert col_b.decks.get(on_it["id"])["conf"] == conf
+Core.delete_preset.__wrapped__(core_a, conf)
+cloud.sync(col_a, acc_a)
+cloud.sync(col_b, acc_b)
+assert conf not in {c["id"] for c in col_b.decks.all_config()}
+assert col_b.decks.get(on_it["id"])["conf"] == 1
+assert col_a.get_config(cloud.GONE_CONFIGS, None) is None
 col_c.close()
 
 # A's collection is replaced (Anki migration, .colpkg, AnkiWeb download): its rows come with old usns, all still reach B

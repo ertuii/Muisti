@@ -211,13 +211,15 @@ def _push(col, token: str, device: str, crt: bool) -> int:
         f"select id from notetypes{where} union select ntid from templates{where}")]
     for r in decks + confs + nts:
         r["mod"] = r["data"].get("mod") or now
-    config = [{"key": k, "mod": m, "val": json.loads(bytes(v))} for k, m, v in col.db.all(f"select key, mtime_secs, val from config{where} and key not in (?, ?)", GONE_NOTETYPES, LINKED)]
+    config = [{"key": k, "mod": m, "val": json.loads(bytes(v))} for k, m, v in col.db.all(f"select key, mtime_secs, val from config{where} and key not in (?, ?, ?)", GONE_NOTETYPES, GONE_CONFIGS, LINKED)]
     if crt:  # due days of reviews count from the collection's creation day: the web needs it
         config.append({"key": "_crt", "mod": 0, "val": col.crt})
 
     # Anki keeps no grave for note types; Core.delete_notetype notes them here
     for i in col.get_config(GONE_NOTETYPES, []):
         nts.append({"id": i, "mod": now, "deleted": True})
+    for i in col.get_config(GONE_CONFIGS, []):  # nor for presets; Core.delete_preset
+        confs.append({"id": i, "mod": now, "deleted": True})
     tomb = {0: cards, 1: notes, 2: decks}
     for oid, kind in col.db.all("select oid, type from graves where usn = -1"):
         if kind in tomb:
@@ -240,12 +242,14 @@ def _push(col, token: str, device: str, crt: bool) -> int:
     for t in LOCAL_TABLES + ("templates",):
         col.db.execute(f"update {t} set usn = 0 where usn = -1")
     col.db.execute("delete from graves where usn = -1")
-    if col.get_config(GONE_NOTETYPES, None) is not None:
-        col.remove_config(GONE_NOTETYPES)
+    for key in (GONE_NOTETYPES, GONE_CONFIGS):
+        if col.get_config(key, None) is not None:
+            col.remove_config(key)
     return sent
 
 
 GONE_NOTETYPES = "muisti.goneNotetypes"
+GONE_CONFIGS = "muisti.goneConfigs"
 LINKED = "muisti.account"  # the account this collection last synced with
 LOCAL_TABLES = ("notes", "cards", "revlog", "decks", "deck_config", "notetypes", "config")
 
@@ -296,6 +300,11 @@ def _apply(col, pulled: dict, first: bool = False) -> int:
             gone_decks.append(r["id"])
         else:
             col._backend.add_or_update_deck_legacy(deck=json.dumps({**r["data"], "usn": 0}).encode(), preserve_usn_and_mtime=True)
+    # a preset deleted elsewhere: its decks came over on the default preset just now, so no deck is touched here
+    existing = set(col.db.list("select id from deck_config"))
+    for r in take("deck_configs"):
+        if r["deleted"] and r["id"] != 1 and r["id"] in existing:
+            col._backend.remove_deck_config(r["id"])
     for r in take("notetypes"):
         if r["deleted"] and col.models.get(r["id"]):
             col.models.remove(r["id"])

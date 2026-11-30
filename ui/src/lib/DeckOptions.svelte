@@ -1,5 +1,5 @@
 <script>
-  import { ArrowLeft } from '@lucide/svelte'
+  import { ArrowLeft, Pencil, Trash2 } from '@lucide/svelte'
   import { api } from './api.js'
   import { lang, t } from './i18n.js'
 
@@ -9,7 +9,8 @@
   let steps = $state({ learn_steps: '', relearn_steps: '' })
   let saving = $state(false)
   let optimizing = $state(false)
-  let newPreset = $state(null)
+  let nameEdit = $state(null) // { mode: 'new' | 'rename', value }
+  let confirmDelete = $state(false)
   let reschedule = $state(false)
   let toSubdecks = $state(false)
   let confirmOverwrite = $state(false)
@@ -153,14 +154,38 @@
     }
   }
 
-  async function createPreset() {
-    if (!newPreset?.trim()) return (newPreset = null)
+  async function saveName() {
+    const name = nameEdit?.value.trim()
+    if (!name) return (nameEdit = null)
     try {
-      await api.new_preset(deckId, newPreset, formData())
-      notify(t('Voreinstellung „{name}“ angelegt', { name: newPreset }))
-      newPreset = null
+      if (nameEdit.mode === 'new') {
+        await api.new_preset(deckId, name, formData())
+        notify(t('Voreinstellung „{name}“ angelegt', { name }))
+        nameEdit = null
+        await load()
+      } else {
+        await api.rename_preset(o.preset_id, name)
+        notify(t('Voreinstellung heißt jetzt „{name}“', { name }))
+        nameEdit = null
+        await load(own ? null : o.preset_id)
+      }
+    } catch (e) {
+      notify(String(e?.message ?? e), true)
+    }
+  }
+
+  const presetDecks = $derived(o?.presets.find((p) => p.id === o.preset_id)?.decks ?? 0)
+
+  async function deletePreset() {
+    if (!confirmDelete) return (confirmDelete = true)
+    try {
+      const name = o.base_preset_name
+      await api.delete_preset(o.preset_id)
+      notify(t('Voreinstellung „{name}“ gelöscht', { name }))
+      confirmDelete = false
       await load()
     } catch (e) {
+      confirmDelete = false
       notify(String(e?.message ?? e), true)
     }
   }
@@ -240,12 +265,20 @@
             {confirmOverwrite ? t('Gilt für {n} weitere Stapel, wirklich?', { n: o.others }) : t('In „{name}“ speichern', { name: o.base_preset_name })}
           </button>
         {/if}
-        {#if newPreset === null}
-          <button class="ghost" onclick={() => (newPreset = '')}>{t('Neue Voreinstellung')}</button>
+        {#if nameEdit === null}
+          <button class="ghost" onclick={() => (nameEdit = { mode: 'new', value: '' })}>{t('Neue Voreinstellung')}</button>
+          <button class="ghost" title={t('„{name}“ umbenennen', { name: o.base_preset_name })} aria-label={t('„{name}“ umbenennen', { name: o.base_preset_name })}
+            onclick={() => (nameEdit = { mode: 'rename', value: o.base_preset_name })}><Pencil size={16} /></button>
+          {#if o.preset_id !== 1}
+            <button class="ghost" class:danger={confirmDelete} onclick={deletePreset} onblur={() => (confirmDelete = false)}
+              title={t('„{name}“ löschen', { name: o.base_preset_name })} aria-label={t('„{name}“ löschen', { name: o.base_preset_name })}>
+              {#if confirmDelete}{presetDecks ? t('{n} Stapel wechseln auf „{name}“, wirklich löschen?', { n: presetDecks, name: o.presets.find((p) => p.id === 1)?.name }) : t('Wirklich löschen?')}{:else}<Trash2 size={16} />{/if}
+            </button>
+          {/if}
         {:else}
           <!-- svelte-ignore a11y_autofocus -->
-          <input bind:value={newPreset} placeholder={t('Name')} autofocus onkeydown={(e) => e.key === 'Enter' ? createPreset() : e.key === 'Escape' && (newPreset = null)} />
-          <button class="ghost" onclick={createPreset}>{t('Anlegen')}</button>
+          <input bind:value={nameEdit.value} placeholder={t('Name')} autofocus onkeydown={(e) => e.key === 'Enter' ? saveName() : e.key === 'Escape' && (nameEdit = null)} />
+          <button class="ghost" onclick={saveName}>{nameEdit.mode === 'new' ? t('Anlegen') : t('Umbenennen')}</button>
         {/if}
       </div>
     </section>

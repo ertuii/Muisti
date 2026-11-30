@@ -822,5 +822,10 @@
  "Lernen (Minuten)": "Study (minutes)",
  "Kurze Pause (Minuten)": "Short break (minutes)",
  "Lange Pause (Minuten)": "Long break (minutes)",
- "Lange Pause nach … Runden": "Long break after … rounds"
+ "Lange Pause nach … Runden": "Long break after … rounds",
+ "Voreinstellung heißt jetzt „{name}“": "Preset is now called “{name}”",
+ "Voreinstellung „{name}“ gelöscht": "Preset “{name}” deleted",
+ "„{name}“ umbenennen": "Rename “{name}”",
+ "„{name}“ löschen": "Delete “{name}”",
+ "{n} Stapel wechseln auf „{name}“, wirklich löschen?": "{n} decks move to “{name}”. Really delete?"
 }
