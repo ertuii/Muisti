@@ -24,6 +24,12 @@ assert len(cloud._pull("t", "notes", 0, 3, "me")) == 3 and all("usn=lte.3" in p 
 assert "usn=gt.2" in seen[1], seen  # the second page continues after the first
 cloud._http, cloud.PAGE = _real_http, _page
 
+# media names with ü etc. need a key Supabase Storage accepts, and must come back unchanged
+assert cloud.storage_key("Maslow-Bedürfnispiramide.jpg") == "Maslow-Bed!C3!BCrfnispiramide.jpg"
+assert cloud.storage_key("plain name (1).png") == "plain name (1).png"  # old keys stay valid
+for name in ["Maslow-Bedürfnispiramide.jpg", "100%!.png", "日本.mp3", "ü.png", "_tmp/ab12cd34-Übung.apkg"]:
+    assert cloud.storage_name(cloud.storage_key(name)) == name
+
 EMAIL, PASSWORD = os.environ.get("MUISTI_TEST_EMAIL"), os.environ.get("MUISTI_TEST_PASSWORD")
 if not EMAIL:
     print("test_cloud: skipped (MUISTI_TEST_EMAIL not set)")

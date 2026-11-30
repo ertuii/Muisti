@@ -669,6 +669,22 @@ class Core:
         self._cloud().logout()
 
     @_locked
+    def _push_if_dirty(self) -> int:
+        """Send local changes right away (push only, also mid-session). Nothing pending: no request at all.
+        ponytail: app.py polls this locally every 15 s instead of a hook in every writing method; covers MCP edits too."""
+        from . import cloud
+
+        acc = self._cloud()
+        d = acc.load()
+        # first sync or a replaced collection needs the full sync
+        if not d or d.get("last_usn") is None or self._col.get_config(cloud.LINKED, None) != d["user_id"]:
+            return 0
+        if not any(self._col.db.scalar(f"select exists(select 1 from {t} where usn = -1)")
+                   for t in cloud.LOCAL_TABLES + ("templates", "graves")):
+            return 0
+        return cloud.sync(self._col, acc, pull=False)["sent"]
+
+    @_locked
     def cloud_sync(self) -> dict:
         from . import cloud
 

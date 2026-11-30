@@ -2,7 +2,7 @@
 // work unchanged. Data lives in db.js (Supabase rows mirrored in memory). Everything frequent runs here;
 // rarer actions that need Anki's own engine (statistics, deck options, note types, import/export, …) go to the
 // worker (web-api/worker.py), which runs core.py itself: api.js sends every method this file lacks there.
-import { S, write, pull, flush, save, sb, mediaUrls, uploadMedia, unsynced, userId } from './db.js'
+import { S, write, pull, flush, save, sb, mediaUrls, uploadMedia, unsynced, userId, storageKey } from './db.js'
 import { renderCard, stripHtml, clozeNumbers, clozeTexts, compareAnswer } from './render.js'
 import { timing, limits, queue, newOrderFor, outcomes, label, revlogFor, isLeech, setDue } from './sched.js'
 import { search as runSearch } from './search.js'
@@ -743,7 +743,7 @@ export const pick_export_file = (name, ext = 'apkg') => `storage:${safeName(name
 
 async function download(path) {
   const name = path.replace(/^storage:/, '')
-  const { data, error } = await sb.storage.from('media').createSignedUrl(`${userId()}/_tmp/${name}`, 600, { download: name })
+  const { data, error } = await sb.storage.from('media').createSignedUrl(`${userId()}/_tmp/${storageKey(name)}`, 600, { download: name })
   if (error) throw new Error(error.message)
   Object.assign(document.createElement('a'), { href: data.signedUrl }).click()
 }

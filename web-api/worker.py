@@ -111,7 +111,7 @@ def user_of(token: str) -> str:
 # ---------- files: uploads come in through storage, exports go out the same way ----------
 
 def _object(uid: str, name: str) -> str:
-    return f"/storage/v1/object/media/{uid}/_tmp/{urllib.parse.quote(name)}"
+    return cloud.media_path(uid, f"_tmp/{name}")
 
 
 def fetch_file(token: str, uid: str, name: str, folder: Path) -> str:
@@ -129,7 +129,7 @@ def upload_new_media(core: Core, token: str, uid: str, before: set[str]):
     folder = Path(core.media_dir())
     for name in sorted(set(os.listdir(folder)) - before):
         if (folder / name).is_file() and not name.startswith("."):
-            cloud._http("POST", f"/storage/v1/object/media/{uid}/{urllib.parse.quote(name)}", (folder / name).read_bytes(),
+            cloud._http("POST", cloud.media_path(uid, name), (folder / name).read_bytes(),
                         token, {"Content-Type": "application/octet-stream", "x-upsert": "true"})
 
 
@@ -149,7 +149,7 @@ def fetch_media_for(core: Core, token: str, uid: str, deck_id: int | None):
         if "/" in name or ":" in name or (folder / name).exists():
             continue
         try:
-            data = cloud._http("GET", f"/storage/v1/object/authenticated/media/{uid}/{urllib.parse.quote(name)}", token=token)
+            data = cloud._http("GET", cloud.media_path(uid, name).replace("/object/", "/object/authenticated/", 1), token=token)
             (folder / name).write_bytes(data)
         except cloud.CloudError:
             pass  # referenced but never uploaded: Anki exports without it too

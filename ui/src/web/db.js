@@ -181,11 +181,17 @@ export const userId = () => uid
 
 // ---------- media (private bucket, one folder per user) ----------
 
+// Supabase Storage keys allow only these characters; the rest (ü, %, !) become !XX per UTF-8 byte. Same as storage_key in cloud.py
+const KEY_OK = /^[A-Za-z0-9_/\-.*'() &$@=;:+,?]$/
+const hex = (b) => '!' + b.toString(16).toUpperCase().padStart(2, '0')
+export const storageKey = (name) =>
+  [...name].map((c) => (KEY_OK.test(c) ? c : [...new TextEncoder().encode(c)].map(hex).join(''))).join('')
+
 const urls = new Map()
 export async function mediaUrls(names) {
   const missing = [...new Set(names)].filter((n) => !urls.has(n))
   if (missing.length) {
-    const { data } = await sb.storage.from('media').createSignedUrls(missing.map((n) => `${uid}/${n}`), 6 * 3600)
+    const { data } = await sb.storage.from('media').createSignedUrls(missing.map((n) => `${uid}/${storageKey(n)}`), 6 * 3600)
     for (const [i, d] of (data ?? []).entries()) if (d.signedUrl) urls.set(missing[i], d.signedUrl)
   }
   return urls
@@ -193,7 +199,7 @@ export async function mediaUrls(names) {
 export const mediaNameOf = (url) => [...urls].find(([, u]) => u === url)?.[0]
 
 export async function uploadMedia(name, blob) {
-  const { error } = await sb.storage.from('media').upload(`${uid}/${name}`, blob, { upsert: true })
+  const { error } = await sb.storage.from('media').upload(`${uid}/${storageKey(name)}`, blob, { upsert: true })
   if (error) throw new Error(error.message)
   urls.delete(name)
 }

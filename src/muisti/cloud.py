@@ -5,6 +5,7 @@ last sync, push sends the local rows as plain upserts (the database keeps the ne
 """
 
 import json
+import re
 import secrets
 import time
 import urllib.error
@@ -356,6 +357,23 @@ def _adopt_crt(col, crt: int):
         col.crt = crt
 
 
+_KEY_OK = re.compile(r"[A-Za-z0-9_/\-.*'() &$@=;:+,?]")  # what Supabase Storage accepts in an object key
+
+
+def storage_key(name: str) -> str:
+    """File name -> storage key: other characters (ü, %, !) become !XX per UTF-8 byte. Same as storageKey in web/db.js."""
+    return "".join(c if _KEY_OK.fullmatch(c) else "".join(f"!{b:02X}" for b in c.encode()) for c in name)
+
+
+def storage_name(key: str) -> str:
+    # ponytail: a key uploaded before this encoding with a literal "!XX" in it would decode wrongly; the web never wrote "!"
+    return urllib.parse.unquote(key.replace("!", "%"))
+
+
+def media_path(uid: str, name: str) -> str:
+    return f"/storage/v1/object/media/{uid}/{urllib.parse.quote(storage_key(name))}"
+
+
 def sync_media(col, account: Account) -> int:
     """Copy files that only one side has. Returns the number copied.
     ponytail: deletions and edits of an existing file name aren't synced, Anki's editor always writes new names."""
@@ -365,17 +383,26 @@ def sync_media(col, account: Account) -> int:
     remote, offset = set(), 0
     while True:
         page = _http("POST", "/storage/v1/object/list/media", {"prefix": uid, "limit": 1000, "offset": offset}, token)
-        remote |= {f["name"] for f in page if f.get("id")}  # folders have no id
+        remote |= {storage_name(f["name"]) for f in page if f.get("id")}  # folders have no id
         if len(page) < 1000:
             break
         offset += 1000
     folder = Path(col.media.dir())
     local = {f for f in os.listdir(folder) if (folder / f).is_file() and not f.startswith(".")}
+    failed = []
     for name in local - remote:
-        _http("POST", f"/storage/v1/object/media/{uid}/{urllib.parse.quote(name)}", (folder / name).read_bytes(), token,
-              {"Content-Type": "application/octet-stream", "x-upsert": "true"})
+        try:
+            _http("POST", media_path(uid, name), (folder / name).read_bytes(), token,
+                  {"Content-Type": "application/octet-stream", "x-upsert": "true"})
+        except CloudError:
+            failed.append(name)  # one bad file mustn't hold back the others
     for name in remote - local:
-        (folder / name).write_bytes(_http("GET", f"/storage/v1/object/authenticated/media/{uid}/{urllib.parse.quote(name)}", token=token))
+        try:
+            (folder / name).write_bytes(_http("GET", media_path(uid, name).replace("/object/", "/object/authenticated/", 1), token=token))
+        except CloudError:
+            failed.append(name)
+    if failed:
+        raise CloudError(f"Diese Mediendateien ließen sich nicht abgleichen: {', '.join(sorted(failed)[:5])}")
     return len(local ^ remote)
 
 

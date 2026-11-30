@@ -89,3 +89,28 @@ if __name__ == "__main__":
     test_language()
     test_review_more_menu()
     print("ok")
+
+
+def test_push_if_dirty():
+    """The desktop sends local changes within seconds, and makes no request while nothing is pending."""
+    import json
+
+    from muisti import cloud, core as coremod
+
+    tmp = Path(tempfile.mkdtemp())
+    real = coremod.data_dir, cloud._http, cloud.Account.token
+    coremod.data_dir = lambda: tmp
+    calls = []
+    cloud._http = lambda m, p, *a, **k: calls.append(p) or []
+    cloud.Account.token = lambda self: "t"
+    try:
+        core = Core(str(tmp / "c.anki2"))
+        core.add_note("Basic", "Default", {"Front": "a", "Back": "b"}, [])
+        assert core._push_if_dirty() == 0 and not calls  # no account / never fully synced: the full sync does it
+        (tmp / "account.json").write_text(json.dumps({"user_id": "u", "device": "d", "last_usn": 5, "email": "x"}))
+        core._col.set_config(cloud.LINKED, "u")
+        assert core._push_if_dirty() > 0 and "/rest/v1/notes" in calls
+        n = len(calls)
+        assert core._push_if_dirty() == 0 and len(calls) == n
+    finally:
+        coremod.data_dir, cloud._http, cloud.Account.token = real

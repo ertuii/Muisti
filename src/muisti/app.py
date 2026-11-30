@@ -1,5 +1,7 @@
 import json
 import sys
+import threading
+import time
 
 import webview
 from webview.dom import DOMEventHandler
@@ -42,6 +44,15 @@ def run():
     core = Core()
     core.mix_subdecks_by_default()
     url = server.start(core) + ("?mac" if sys.platform == "darwin" else "")  # the UI leaves room for the window buttons
+    def push_loop():  # what was learned shows up in the web within seconds, not at the next 5-minute sync
+        while True:
+            time.sleep(15)
+            try:
+                core._push_if_dirty()
+            except Exception:
+                pass  # offline: the next round sends it
+
+    threading.Thread(target=push_loop, daemon=True).start()
     core._window = webview.create_window("Muisti", url, js_api=core, width=1200, height=820, min_size=(720, 540))
     try:
         webview.start(_bind, (core._window,))
