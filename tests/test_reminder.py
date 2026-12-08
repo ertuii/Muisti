@@ -103,6 +103,8 @@ utc = datetime.timezone.utc
 crt = int(datetime.datetime(2026, 12, 1, 12, tzinfo=berlin).timestamp())
 assert reminders.anki_today(crt, 4, datetime.datetime(2026, 12, 8, 10, tzinfo=berlin)) == 7
 assert reminders.anki_today(crt, 4, datetime.datetime(2026, 12, 8, 3, tzinfo=berlin)) == 6  # before the rollover
+assert reminders.day_start(4, datetime.datetime(2026, 12, 8, 10, tzinfo=berlin)) == int(datetime.datetime(2026, 12, 8, 4, tzinfo=berlin).timestamp())
+assert reminders.day_start(4, datetime.datetime(2026, 12, 8, 3, tzinfo=berlin)) == int(datetime.datetime(2026, 12, 7, 4, tzinfo=berlin).timestamp())
 
 on = {"betteranki.features": {"reminder": True}, "muisti.reminder": {"time": "18:00"}}
 sub = {"tz": "Europe/Berlin", "last_sent": None}

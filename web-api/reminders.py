@@ -52,6 +52,12 @@ def anki_today(crt: int, rollover: int, now: datetime.datetime) -> int:
     return max(0, ((now - datetime.timedelta(hours=rollover)).date() - crt_day).days)
 
 
+def day_start(rollover: int, now: datetime.datetime) -> int:
+    """Unix time of the last day rollover in the device's zone (cards buried before it are back)."""
+    day = (now - datetime.timedelta(hours=rollover)).date()
+    return int(datetime.datetime.combine(day, datetime.time(rollover), now.tzinfo).timestamp())
+
+
 def due_to_send(sub: dict, settings: dict, now_utc: datetime.datetime) -> datetime.date | None:
     """The device's local date when this subscription is due for today's reminder, else None."""
     feats = settings.get("betteranki.features") or {}
@@ -128,7 +134,8 @@ def tick(now_utc: datetime.datetime | None = None) -> int:
                 local = now_utc.astimezone(ZoneInfo(sub.get("tz") or "Europe/Berlin"))
                 today = anki_today(int(st.get("_crt") or 0), int(st.get("rollover", 4)), local)
                 counts[key] = int(_rest("POST", "/rest/v1/rpc/muisti_due_count",
-                                        {"p_uid": sub["user_id"], "p_today": today, "p_now": int(now_utc.timestamp())}))
+                                        {"p_uid": sub["user_id"], "p_today": today, "p_now": int(now_utc.timestamp()),
+                                         "p_day_start": day_start(int(st.get("rollover", 4)), local)}))
             n = counts[key]
             endpoint = urllib.parse.quote(sub["endpoint"], safe="")
             shown = n if badge_on(st) else 0  # the number the icon gets: none with the badge switched off

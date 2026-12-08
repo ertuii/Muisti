@@ -22,7 +22,7 @@ create policy own on public.push_subscriptions for all to authenticated
 -- queue 3, under the review limit like v3) and new cards, capped by each deck's daily limits and then by its
 -- top-level deck's; archived decks left out. Not modelled: the full
 -- parent chain, per-deck limit overrides and exam pacing. Only the server calls it.
-create function public.muisti_due_count(p_uid uuid, p_today int, p_now bigint) returns int
+create function public.muisti_due_count(p_uid uuid, p_today int, p_now bigint, p_day_start bigint) returns int
 language sql stable security definer set search_path = '' as $$
   with cfg as (
     select
@@ -51,8 +51,16 @@ language sql stable security definer set search_path = '' as $$
       count(*) filter (where queue = 0) as n,
       count(*) filter (where queue in (2, 3) and due <= p_today) as r,
       count(*) filter (where queue in (1, 4) and due <= p_now + (select collapse from cfg)) as l
-    from public.cards
-    where user_id = p_uid and not deleted and queue between 0 and 4
+    from (
+      -- buried before today (p_day_start = last rollover) count as back, like web/core.js unburyIfNewDay: the desktop
+      -- unburies its own copy without syncing those rows
+      select did, due, case when queue in (-2, -3) and mod < p_day_start
+        then case type when 0 then 0 when 2 then 2 else case when due > 1000000000 then 1 else 3 end end
+        else queue end as queue
+      from public.cards
+      where user_id = p_uid and not deleted
+    ) k
+    where queue between 0 and 4
     group by did
   ),
   per_top as (
@@ -66,5 +74,5 @@ language sql stable security definer set search_path = '' as $$
   join lim t on t.name = p.top
   where not ((select archived from cfg) @> to_jsonb(t.id))
 $$;
-revoke execute on function public.muisti_due_count(uuid, int, bigint) from public, anon, authenticated;
-grant execute on function public.muisti_due_count(uuid, int, bigint) to service_role;
+revoke execute on function public.muisti_due_count(uuid, int, bigint, bigint) from public, anon, authenticated;
+grant execute on function public.muisti_due_count(uuid, int, bigint, bigint) to service_role;
