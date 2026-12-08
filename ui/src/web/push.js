@@ -51,10 +51,24 @@ export async function refresh(on) {
   else if (!on && sub) await unsubscribe()
 }
 
+let shown = null
 /** The number on the installed app's icon (Badging API; no-op where unsupported). */
 export function badge(n) {
   try {
     if (n > 0) navigator.setAppBadge?.(n)?.catch(() => {})
     else navigator.clearAppBadge?.()?.catch(() => {})
   } catch {}
+  if (n !== shown) tellServer(n)
+}
+
+// the server clears a number left on the icon with a "nothing due" push (reminders.py worth_sending): it has to know
+// what this device shows, also when the open app set it
+async function tellServer(n) {
+  if (!supported() || Notification.permission !== 'granted') return
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription()
+    if (!sub) return
+    const { error } = await sb.from('push_subscriptions').update({ last_count: n }).eq('endpoint', sub.endpoint)
+    if (!error) shown = n
+  } catch {} // offline: the next refresh tries again
 }

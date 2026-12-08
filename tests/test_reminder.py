@@ -118,5 +118,7 @@ assert reminders.message(2, "es") == {"title": "Muisti", "body": "2 tarjetas pen
 assert reminders.message(0, None)["body"] == "Heute ist nichts fällig."
 assert reminders.worth_sending(5, 0) and reminders.worth_sending(0, 7)  # nothing due: clear yesterday's badge once
 assert not reminders.worth_sending(0, 0)
+assert reminders.badge_on({}) and reminders.badge_on(on)
+assert not reminders.badge_on({"muisti.reminder": {"time": "18:00", "badge": False}})  # the push then sends count 0
 
 print("ok")

@@ -74,6 +74,10 @@ def message(n: int, lang: str | None) -> dict:
     return {"title": title, "body": none if not n else one if n == 1 else many.format(n=n), "count": n}
 
 
+def badge_on(settings: dict) -> bool:
+    return bool({**DEFAULT, **(settings.get("muisti.reminder") or {})}["badge"])
+
+
 def worth_sending(n: int, last_count: int) -> bool:
     """Cards due: always. Nothing due: only to clear a number still on the icon. The browsers require a visible
     notification for every push (userVisibleOnly), so a silent "clear the badge" push isn't possible."""
@@ -127,11 +131,12 @@ def tick(now_utc: datetime.datetime | None = None) -> int:
                                         {"p_uid": sub["user_id"], "p_today": today, "p_now": int(now_utc.timestamp())}))
             n = counts[key]
             endpoint = urllib.parse.quote(sub["endpoint"], safe="")
+            shown = n if badge_on(st) else 0  # the number the icon gets: none with the badge switched off
             push = worth_sending(n, int(sub.get("last_count") or 0))
-            if push and not _send(sub, message(n, st.get("betteranki.lang"))):
+            if push and not _send(sub, {**message(n, st.get("betteranki.lang")), "count": shown}):
                 _rest("DELETE", f"/rest/v1/push_subscriptions?endpoint=eq.{endpoint}")
                 continue
-            _rest("PATCH", f"/rest/v1/push_subscriptions?endpoint=eq.{endpoint}", {"last_sent": str(day), "last_count": n})
+            _rest("PATCH", f"/rest/v1/push_subscriptions?endpoint=eq.{endpoint}", {"last_sent": str(day), "last_count": shown})
             sent += push
         except Exception:
             traceback.print_exc()  # this subscription only; the next minute tries again
