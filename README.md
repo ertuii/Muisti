@@ -122,12 +122,13 @@ Fremde Apps (z. B. eine Gamification-App) lesen den Lernstand eines Nutzers, nac
   ```json
   { "user": "<uuid>",
     "totals": { "cards": 262, "mature": 40, "reviews": 20508, "first_review": 1676583686911, "due_today": 16 },
-    "reviews": [{ "id": 1676583686911, "ease": 3, "type": 1, "ms": 5400, "deck": "Mathe" }],
+    "reviews": [{ "id": 1676583686911, "cid": 1676580802434, "ease": 3, "ivl": 4, "type": 1, "ms": 5400, "deck": "Mathe" }],
     "next_since": 1676583686911 }
   ```
   - `reviews`: höchstens 1000 pro Aufruf, die ältesten zuerst. `id` ist der Zeitpunkt in Millisekunden (UTC).
   - `ease` ist die Bewertung: 1 Nochmal, 2 Schwer, 3 Gut, 4 Einfach.
   - `type`: 0 Lernen, 1 Wiederholung, 2 Neu lernen, 3 gefilterter Stapel, 4 manuell verschoben (zählt nicht als Lernen).
+  - `cid`: ID der Karte (ohne Inhalt). `ivl`: neues Intervall wie in Ankis Revlog. Positiv sind Tage bis zur nächsten Wiederholung, die Karte ist dann für heute fertig. Negativ sind Sekunden bis zum nächsten Lernschritt, die Karte kommt also heute wieder. 0 nur bei Typ 3 und 4.
   - `deck` ist der oberste Stapel.
   - `mature`: Karten mit einem Abstand von mindestens 21 Tagen.
   - `due_today`: heute fällige Karten, dieselbe Annäherung wie die Zahl am App-Symbol (ohne abweichende Stapel-Limits und Prüfungstempo). Der Lerntag hängt von `p_tz` ab (IANA-Zeitzone des Nutzers, Standard `Europe/Berlin`). Eine ungültige Zone ergibt einen Fehler.
