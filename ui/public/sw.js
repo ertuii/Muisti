@@ -34,3 +34,22 @@ self.addEventListener('fetch', (e) => {
     })))
   }
 })
+
+// the daily reminder (web-api/reminders.py sends it at the chosen time): notification plus the due count on the icon
+self.addEventListener('push', (e) => {
+  let d = {}
+  try { d = e.data?.json() ?? {} } catch {}
+  const count = d.count ?? 0
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.title || 'Muisti', { body: d.body || '', icon: '/icon-192.png', tag: 'muisti-due', data: { url: '/' } }),
+    count && self.navigator.setAppBadge ? self.navigator.setAppBadge(count).catch(() => {}) : Promise.resolve(),
+  ]))
+})
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+    const w = wins.find((c) => new URL(c.url).origin === location.origin)
+    return w ? w.focus() : self.clients.openWindow('/')
+  }))
+})

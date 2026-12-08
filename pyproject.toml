@@ -13,6 +13,7 @@ dependencies = [
     "certifi>=2026.10.19",
     "mcp>=2.3.0",
     "pywebview>=6.2.1",
+    "pyobjc-framework-usernotifications>=12.2,<13; sys_platform == 'darwin'",  # reminder notifications (notify.py)
 ]
 
 [project.scripts]

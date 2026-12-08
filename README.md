@@ -29,6 +29,7 @@ Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen �
 - **Prüfungstermine:** eigene Seite *Prüfungen*, Klausurdatum pro Stapel; die App rechnet aus, wie viele neue Karten pro Tag nötig sind (die letzten Tage bleiben fürs Wiederholen) und markiert die Prüfung im Zeitstrahl
 - **Lernplan:** Dauer wählen und über alle Stapel lernen, nahe Prüfungen zuerst
 - **Schwachstellen:** Themen und Stapel unter deinem Durchschnitt in der Statistik, mit „Üben“ für die vergessenen Karten
+- **Erinnerung & Zahl am Symbol:** jeden Tag zur gewählten Uhrzeit eine Mitteilung „12 Karten fällig“, dazu die Zahl als rotes Abzeichen am App-Symbol. Desktop: ein kleiner Hintergrund-Auftrag (macOS LaunchAgent `app.muisti.reminder`, Windows-Aufgabe „Muisti Erinnerung“) startet `Muisti --remind` und erinnert auch bei geschlossener App; das Abzeichen im Dock bzw. an der Taskleiste steht dort, solange Muisti läuft. Web: Web Push vom Server (`web-api/reminders.py`), auch bei geschlossener App; auf iPhone/iPad nur als Home-Bildschirm-App (iOS 16.4+)
 
 Noch nicht: Add-ons.
 
@@ -70,7 +71,14 @@ Muisti gibt es auch im Browser (app.muisti.de, eigener Server), mit Konto (Supab
 1. Server (Debian, Caddy im Docker neben n8n): User `muisti` mit `/srv/muisti/{web,api,data}` und uv-venv `venv` (Python 3.12), Dienst `web-api/muisti.service`, Block aus `web-api/Caddyfile` im Caddyfile des Servers, `/srv/muisti/web` in den Caddy-Container gemountet, UFW lässt das Caddy-Netz auf 172.17.0.1:4322–4323. GitHub-Secret `MUISTI_DEPLOY_KEY` (privater SSH-Schlüssel, dessen Gegenstück in `~muisti/.ssh/authorized_keys` steht).
 2. Supabase → Authentication → URL Configuration: *Site URL* = Adresse der Webapp (für Bestätigungs- und Passwort-Mails).
 3. Für Claude im Web: Supabase → Authentication → OAuth Server einschalten, *Authorization Path* `/oauth/consent`, *Dynamic Client Registration* an.
-4. Optional: Secrets `MUISTI_TEST_EMAIL`/`MUISTI_TEST_PASSWORD` (ein bestätigtes Testkonto), dann läuft `tests/test_cloud.py` auch in CI. Achtung: der Test leert die Online-Daten dieses Kontos.
+4. Für die Erinnerung im Web (Web Push): einmal ein VAPID-Schlüsselpaar erzeugen (`npx web-push generate-vapid-keys`). Den öffentlichen Schlüssel als `VITE_VAPID_PUBLIC_KEY` in `ui/.env.web` eintragen (darf ins Repo). Auf dem Server `/srv/muisti/secrets.env` anlegen (Besitzer `muisti`, `chmod 600`, wird von `muisti.service` gelesen):
+   ```
+   SUPABASE_SERVICE_KEY=<Supabase → Project Settings → API Keys → secret key>
+   VAPID_PRIVATE_KEY=<privater VAPID-Schlüssel>
+   VAPID_SUBJECT=mailto:<Kontaktadresse>
+   ```
+   Fehlt die Datei, läuft alles wie bisher, nur ohne Erinnerung im Web. Der Service-Key bleibt auf dem Server: Er liest die Push-Abos und zählt per `muisti_due_count` die fälligen Karten.
+5. Optional: Secrets `MUISTI_TEST_EMAIL`/`MUISTI_TEST_PASSWORD` (ein bestätigtes Testkonto), dann läuft `tests/test_cloud.py` auch in CI. Achtung: der Test leert die Online-Daten dieses Kontos.
 
 Datenbank-Änderungen kommen als neue Datei nach `supabase/migrations/` und werden vor dem Tag eingespielt (`supabase db push`). Nur ergänzen, nichts umbenennen: ältere Apps synchronisieren weiter. Geht es nicht anders, `sync_state.schema` erhöhen, dann bitten ältere Apps um ein Update statt zu synchronisieren.
 

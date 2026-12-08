@@ -9,7 +9,7 @@ import { search as runSearch } from './search.js'
 import { lang, t as tr } from '../lib/i18n.js'
 
 const INBOX_TAG = 'Claude-Eingang'
-const FEATURES = { exams: false, plan: false, weak: false, inbox: true, hard_wrong: false, pomodoro: false }
+const FEATURES = { exams: false, plan: false, weak: false, inbox: true, hard_wrong: false, pomodoro: false, reminder: false }
 const EXAMS = 'betteranki.exams' // {deck_id: "YYYY-MM-DD"}, same key as the desktop
 const EXAM_AUTO = 'muisti.examAuto' // ids of decks whose new-cards limit follows the pace of their exam
 const ORDER = 'muisti.deckOrder' // every deck id in the order shown on "Heute"
@@ -581,6 +581,13 @@ export function set_pomodoro(p) {
     out[k] = v
   }
   setCfg('betteranki.pomodoro', out)
+}
+const REMINDER = { time: '18:00', badge: true } // same as core.py
+export const reminder = () => ({ ...REMINDER, ...cfg('muisti.reminder', {}) })
+export function set_reminder(r) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(r.time ?? REMINDER.time))
+  if (!m || +m[1] > 23 || +m[2] > 59) throw new Error(`time: ${r.time}`)
+  setCfg('muisti.reminder', { time: `${m[1].padStart(2, '0')}:${m[2]}`, badge: !!(r.badge ?? true) })
 }
 export const language = () => cfg('betteranki.lang', null)
 export const set_language = (v) => (setCfg('betteranki.lang', v), save()) // Settings reloads right after

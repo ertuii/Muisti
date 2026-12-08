@@ -24,6 +24,7 @@ PyInstaller.__main__.run([
     "--add-data", f"{ROOT / 'src/muisti/web'}{sep}muisti/web",
     "--collect-all", "anki",
     "--collect-all", "webview",
+    *(["--collect-all", "UserNotifications"] if sys.platform == "darwin" else []),  # notify.py imports it lazily
     "--osx-bundle-identifier", "app.muisti",
     "--icon", str(ROOT / "assets" / ("icon.ico" if sys.platform == "win32" else "icon.icns")),
 ])

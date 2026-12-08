@@ -6,7 +6,7 @@ import time
 import webview
 from webview.dom import DOMEventHandler
 
-from . import claude_connect, server
+from . import claude_connect, notify, server
 from .core import Core
 
 
@@ -45,15 +45,26 @@ def run():
     core.mix_subdecks_by_default()
     url = server.start(core) + ("?mac" if sys.platform == "darwin" else "")  # the UI leaves room for the window buttons
     def push_loop():  # what was learned shows up in the web within seconds, not at the next 5-minute sync
+        rounds = 0
         while True:
             time.sleep(15)
             try:
                 core._push_if_dirty()
             except Exception:
                 pass  # offline: the next round sends it
+            rounds += 1
+            if rounds % 4 == 0:  # once a minute: the badge follows the day rollover and learning cards coming due
+                with core._lock:
+                    core._reminder_changed()
 
     threading.Thread(target=push_loop, daemon=True).start()
     core._window = webview.create_window("Muisti", url, js_api=core, width=1200, height=820, min_size=(720, 540))
+
+    def on_reminder(reminder, due):  # the setting may also arrive by sync: helper and badge follow it either way
+        notify.sync_helper(reminder)
+        notify.set_badge(core._window, due)
+
+    core._on_reminder = on_reminder
     try:
         webview.start(_bind, (core._window,))
     finally:
