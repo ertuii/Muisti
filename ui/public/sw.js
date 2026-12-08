@@ -42,7 +42,8 @@ self.addEventListener('push', (e) => {
   const count = d.count ?? 0
   e.waitUntil(Promise.all([
     self.registration.showNotification(d.title || 'Muisti', { body: d.body || '', icon: '/icon-192.png', tag: 'muisti-due', data: { url: '/' } }),
-    count && self.navigator.setAppBadge ? self.navigator.setAppBadge(count).catch(() => {}) : Promise.resolve(),
+    // 0: "nothing due" (reminders.py sends it only to clear yesterday's number)
+    (count ? self.navigator.setAppBadge?.(count) : self.navigator.clearAppBadge?.())?.catch(() => {}),
   ]))
 })
 

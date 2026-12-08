@@ -115,5 +115,8 @@ assert reminders.due_to_send(sub, {**on, "betteranki.features": {}}, at(18, 0)) 
 ny = {"tz": "America/New_York", "last_sent": None}
 assert reminders.due_to_send(ny, on, at(18, 0)) is None  # noon in New York
 assert reminders.message(2, "es") == {"title": "Muisti", "body": "2 tarjetas pendientes", "count": 2}
+assert reminders.message(0, None)["body"] == "Heute ist nichts fällig."
+assert reminders.worth_sending(5, 0) and reminders.worth_sending(0, 7)  # nothing due: clear yesterday's badge once
+assert not reminders.worth_sending(0, 0)
 
 print("ok")

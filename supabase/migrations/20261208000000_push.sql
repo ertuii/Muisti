@@ -9,6 +9,7 @@ create table public.push_subscriptions (
   auth text not null,
   tz text not null default 'Europe/Berlin',  -- IANA zone of the device: the reminder time is local
   last_sent date,                            -- day (in tz) of the last reminder: one per day
+  last_count int not null default 0,         -- the count it showed: the icon badge still says this
   created timestamptz not null default now()
 );
 create index on public.push_subscriptions (user_id);
@@ -17,8 +18,9 @@ create policy own on public.push_subscriptions for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- Cards due for a user today, for the reminder text and the icon badge. An approximation of the app's count
--- (core.py _due_today / web/core.js dueToday): learning cards due now, reviews due today and new cards, capped by
--- each deck's daily limits and then by its top-level deck's; archived decks left out. Not modelled: the full
+-- (core.py _due_today / web/core.js dueToday): learning cards due now, reviews due today (with interday learning,
+-- queue 3, under the review limit like v3) and new cards, capped by each deck's daily limits and then by its
+-- top-level deck's; archived decks left out. Not modelled: the full
 -- parent chain, per-deck limit overrides and exam pacing. Only the server calls it.
 create function public.muisti_due_count(p_uid uuid, p_today int, p_now bigint) returns int
 language sql stable security definer set search_path = '' as $$
@@ -47,9 +49,8 @@ language sql stable security definer set search_path = '' as $$
   cnt as (
     select did,
       count(*) filter (where queue = 0) as n,
-      count(*) filter (where queue = 2 and due <= p_today) as r,
-      count(*) filter (where (queue in (1, 4) and due <= p_now + (select collapse from cfg))
-                          or (queue = 3 and due <= p_today)) as l
+      count(*) filter (where queue in (2, 3) and due <= p_today) as r,
+      count(*) filter (where queue in (1, 4) and due <= p_now + (select collapse from cfg)) as l
     from public.cards
     where user_id = p_uid and not deleted and queue between 0 and 4
     group by did

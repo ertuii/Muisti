@@ -335,7 +335,8 @@ def _rpc(method: str):
     try:
         info = json.loads(INFO_FILE.read_text())
         req = urllib.request.Request(f"http://127.0.0.1:{info['port']}/rpc", data=json.dumps({"method": method}).encode(),
-                                     headers={"Content-Type": "application/json", "X-Token": info["token"]})
+                                     headers={"Content-Type": "application/json", "X-Token": info["token"],
+                                              "X-Quiet": "1"})  # only reads: the open app needs no refresh
         body = json.loads(urllib.request.urlopen(req, timeout=30).read())
     except Exception:
         return None
@@ -344,8 +345,10 @@ def _rpc(method: str):
     return body["result"]
 
 
-def due_now() -> tuple[int, str | None, bool] | None:
-    """(due cards, language, badge on), or None when the reminder is switched off."""
+def due_now(sync: bool = True) -> tuple[int, str | None, bool] | None:
+    """(due cards, language, badge on), or None when the reminder is switched off.
+    With the app closed this opens the collection, which Anki locks: an app started meanwhile retries (app.py).
+    `sync` only for the daily reminder; the half-hourly badge job counts what's here and is done in a moment."""
     ov = _rpc("overview")
     if ov is not None:
         lang, badge = _rpc("language"), _rpc("reminder")["badge"]
@@ -354,7 +357,7 @@ def due_now() -> tuple[int, str | None, bool] | None:
 
         core = Core()
         try:
-            if core.cloud_account():
+            if sync and core.cloud_account():
                 try:
                     core.cloud_sync()  # what was learned in the web app today counts too
                 except Exception:
@@ -391,7 +394,7 @@ def badge_job() -> None:
     if _rpc("features") is not None:
         return  # the open app keeps its badge current itself
     try:
-        got = due_now()
+        got = due_now(sync=False)
     except Exception:
         return
     if not got or not got[2]:

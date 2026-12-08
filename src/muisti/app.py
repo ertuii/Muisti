@@ -40,8 +40,22 @@ def _bind(window):
     claude_connect.refresh_paths()
 
 
+def _open_core() -> Core:
+    """The reminder jobs (notify.py `--remind`/`--badge`) briefly open the collection while the app is closed, and
+    Anki locks it: started at that very moment (e.g. right after login), wait for them instead of failing."""
+    from anki.errors import DBError
+
+    for attempt in range(30):
+        try:
+            return Core()
+        except DBError:  # "Anki already open": the lock, anything else fails right away
+            if attempt == 29:
+                raise
+            time.sleep(1)
+
+
 def run():
-    core = Core()
+    core = _open_core()
     core.mix_subdecks_by_default()
     url = server.start(core) + ("?mac" if sys.platform == "darwin" else "")  # the UI leaves room for the window buttons
     def push_loop():  # what was learned shows up in the web within seconds, not at the next 5-minute sync

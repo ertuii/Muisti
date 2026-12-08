@@ -69,7 +69,8 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError(f"not allowed: {method}")
             body = {"result": getattr(self.core, method)(**req.get("args", {}))}
             try:  # /rpc is Claude (MCP): show its changes, e.g. new cards in the inbox, right away
-                self.core._window and self.core._window.evaluate_js(f"window.__baRefresh && window.__baRefresh({json.dumps(method)})")
+                # X-Quiet: the reminder jobs (notify.py) only read, nothing to show
+                not self.headers.get("X-Quiet") and self.core._window and self.core._window.evaluate_js(f"window.__baRefresh && window.__baRefresh({json.dumps(method)})")
             except Exception:
                 pass  # window closing; the result still counts
         except Exception as e:

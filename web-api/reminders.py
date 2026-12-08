@@ -29,10 +29,10 @@ VAPID_KEY = os.environ.get("VAPID_PRIVATE_KEY")
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@muisti.de")
 
 DEFAULT = {"time": "18:00", "badge": True}  # core.py Core._REMINDER
-TEXTS = {  # muisti/notify.py TEXTS
-    "de": ("Muisti", "{n} Karten fällig", "1 Karte fällig"),
-    "en": ("Muisti", "{n} cards due", "1 card due"),
-    "es": ("Muisti", "{n} tarjetas pendientes", "1 tarjeta pendiente"),
+TEXTS = {  # muisti/notify.py TEXTS, plus the text for "nothing due" that clears an old badge
+    "de": ("Muisti", "{n} Karten fällig", "1 Karte fällig", "Heute ist nichts fällig."),
+    "en": ("Muisti", "{n} cards due", "1 card due", "Nothing due today."),
+    "es": ("Muisti", "{n} tarjetas pendientes", "1 tarjeta pendiente", "Hoy no tienes nada pendiente."),
 }
 
 
@@ -70,8 +70,14 @@ def due_to_send(sub: dict, settings: dict, now_utc: datetime.datetime) -> dateti
 
 
 def message(n: int, lang: str | None) -> dict:
-    title, many, one = TEXTS.get(lang or "de", TEXTS["de"])
-    return {"title": title, "body": one if n == 1 else many.format(n=n), "count": n}
+    title, many, one, none = TEXTS.get(lang or "de", TEXTS["de"])
+    return {"title": title, "body": none if not n else one if n == 1 else many.format(n=n), "count": n}
+
+
+def worth_sending(n: int, last_count: int) -> bool:
+    """Cards due: always. Nothing due: only to clear a number still on the icon. The browsers require a visible
+    notification for every push (userVisibleOnly), so a silent "clear the badge" push isn't possible."""
+    return n > 0 or last_count > 0
 
 
 def _settings(uids: list[str]) -> dict[str, dict]:
@@ -121,11 +127,12 @@ def tick(now_utc: datetime.datetime | None = None) -> int:
                                         {"p_uid": sub["user_id"], "p_today": today, "p_now": int(now_utc.timestamp())}))
             n = counts[key]
             endpoint = urllib.parse.quote(sub["endpoint"], safe="")
-            if n and not _send(sub, message(n, st.get("betteranki.lang"))):
+            push = worth_sending(n, int(sub.get("last_count") or 0))
+            if push and not _send(sub, message(n, st.get("betteranki.lang"))):
                 _rest("DELETE", f"/rest/v1/push_subscriptions?endpoint=eq.{endpoint}")
                 continue
-            _rest("PATCH", f"/rest/v1/push_subscriptions?endpoint=eq.{endpoint}", {"last_sent": str(day)})
-            sent += bool(n)
+            _rest("PATCH", f"/rest/v1/push_subscriptions?endpoint=eq.{endpoint}", {"last_sent": str(day), "last_count": n})
+            sent += push
         except Exception:
             traceback.print_exc()  # this subscription only; the next minute tries again
     return sent
