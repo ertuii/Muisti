@@ -9,12 +9,17 @@
   let details = $state(null)
   let error = $state(id ? null : t('Diese Anfrage ist unvollständig. Starte die Verbindung in Claude neu.'))
   let busy = $state(false)
+  let limited = $state(false) // apps in oauth_limited_clients only read learning activity (migrations/*_progress_api.sql)
 
   if (id) {
     sb.auth.oauth.getAuthorizationDetails(id).then(({ data, error: err }) => {
       if (err) error = err.message
       else if (!('authorization_id' in data)) location.href = data.redirect_url // allowed before: straight back
-      else details = data
+      else
+        sb.rpc('muisti_limited_client', { p_client: data.client.id }).then(({ data: yes }) => {
+          limited = !!yes
+          details = data // only now: the text depends on it
+        })
     })
   }
 
@@ -36,7 +41,11 @@
       <p class="error" role="alert">{error}</p>
     {:else if details}
       <h1>{t('{name} mit Muisti verbinden?', { name: details.client.name || 'Claude' })}</h1>
-      <p class="muted">{t('{name} kann dann deine Stapel und Karten sehen, neue Karten anlegen und bestehende bearbeiten. Neue Karten warten im Eingang, bis du sie übernimmst.', { name: details.client.name || 'Claude' })}</p>
+      {#if limited}
+        <p class="muted">{t('{name} kann dann sehen, wann und wie viel du lernst: deine Wiederholungen mit Bewertung, die Namen deiner Stapel und wie viele Karten du hast. Kartentexte sieht {name} nicht und kann nichts ändern.', { name: details.client.name })}</p>
+      {:else}
+        <p class="muted">{t('{name} kann dann deine Stapel und Karten sehen, neue Karten anlegen und bestehende bearbeiten. Neue Karten warten im Eingang, bis du sie übernimmst.', { name: details.client.name || 'Claude' })}</p>
+      {/if}
       <p class="muted small">{t('Angemeldet als {email}. Du kannst den Zugriff jederzeit in den Einstellungen entziehen.', { email: details.user.email })}</p>
       <div class="row">
         <button disabled={busy} onclick={() => decide(true)}>{t('Zulassen')}</button>

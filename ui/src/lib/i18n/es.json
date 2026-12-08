@@ -838,5 +838,6 @@
  "Dieser Browser kann keine Mitteilungen empfangen.": "Este navegador no puede recibir notificaciones.",
  "Mitteilungen sind für Muisti blockiert. Erlaube sie in den Einstellungen des Browsers bzw. des Systems.": "Las notificaciones están bloqueadas para Muisti. Permítelas en los ajustes del navegador o del sistema.",
  "Auf diesem Gerät erinnern": "Recordarme en este dispositivo",
- "Das hat nicht geklappt. Bitte später noch einmal versuchen.": "No ha funcionado. Inténtalo de nuevo más tarde."
+ "Das hat nicht geklappt. Bitte später noch einmal versuchen.": "No ha funcionado. Inténtalo de nuevo más tarde.",
+ "{name} kann dann sehen, wann und wie viel du lernst: deine Wiederholungen mit Bewertung, die Namen deiner Stapel und wie viele Karten du hast. Kartentexte sieht {name} nicht und kann nichts ändern.": "{name} podrá ver cuándo y cuánto estudias: tus repasos con su valoración, los nombres de tus mazos y cuántas tarjetas tienes. {name} no ve el texto de las tarjetas ni puede cambiar nada."
 }

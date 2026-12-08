@@ -838,5 +838,6 @@
  "Dieser Browser kann keine Mitteilungen empfangen.": "This browser can't receive notifications.",
  "Mitteilungen sind für Muisti blockiert. Erlaube sie in den Einstellungen des Browsers bzw. des Systems.": "Notifications are blocked for Muisti. Allow them in your browser or system settings.",
  "Auf diesem Gerät erinnern": "Remind me on this device",
- "Das hat nicht geklappt. Bitte später noch einmal versuchen.": "That didn't work. Please try again later."
+ "Das hat nicht geklappt. Bitte später noch einmal versuchen.": "That didn't work. Please try again later.",
+ "{name} kann dann sehen, wann und wie viel du lernst: deine Wiederholungen mit Bewertung, die Namen deiner Stapel und wie viele Karten du hast. Kartentexte sieht {name} nicht und kann nichts ändern.": "{name} can then see when and how much you study: your reviews with their ratings, the names of your decks and how many cards you have. {name} cannot see card texts or change anything."
 }

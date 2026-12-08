@@ -101,6 +101,38 @@ Für andere MCP-Clients steht der Startbefehl unter *Einstellungen → Claude ve
 
 **Online (claude.ai, Claude-App auf dem Handy):** In Claude unter *Einstellungen → Konnektoren* einen eigenen Konnektor mit `https://app.muisti.de/mcp` hinzufügen, mit dem Muisti-Konto anmelden, „Zulassen“. Das ist `web-api/connector.py`: dieselben Tools über den Worker, ohne die, die lokale Dateien brauchen (`current_card`, `import_file`, `export_deck`; `add_media` nur per URL oder Base64). Anmeldung über Supabase Auth als OAuth-2.1-Server, Zustimmungsseite `/oauth/consent`. Nutze in einem Claude nur eine der beiden Verbindungen: lokal ist die Sammlung auf dem Laptop, online das Konto; dazwischen liegt der Sync (bis zu 5 Minuten).
 
+## Andere Apps anbinden (Lernstand lesen)
+
+Fremde Apps (z. B. eine Gamification-App) lesen den Lernstand eines Nutzers, nachdem er zugestimmt hat, über denselben OAuth-2.1-Server wie Claude. Sie sehen **keine Tabelle** und **keine Kartentexte** und können nichts ändern. Sie bekommen nur `muisti_progress` (`supabase/migrations/20261209000000_progress_api.sql`).
+
+**App freischalten (einmalig, Muisti-Seite):**
+1. OAuth-Client anlegen: Supabase → Authentication → OAuth Server → *Add client* (Name, Redirect-URIs der App, öffentlich mit PKCE oder vertraulich mit Secret), oder per `POST /auth/v1/admin/oauth/clients` mit dem Secret Key.
+2. Die `client_id` einschränken. **Ohne diesen Schritt hat die App vollen Lese- und Schreibzugriff:**
+   `insert into public.oauth_limited_clients values ('<client_id>', '<Name>');`
+
+**In der App:**
+- Anmelden: Authorization Code mit PKCE über `https://zxrlbjtokqbxnbozelsp.supabase.co/auth/v1/oauth/authorize?response_type=code&client_id=…&redirect_uri=…&state=…&code_challenge=…&code_challenge_method=S256`. Der Nutzer stimmt auf `app.muisti.de/oauth/consent` zu. Den Token-Endpunkt und alles Weitere nennt `…/auth/v1/.well-known/oauth-authorization-server`. Das Access-Token läuft nach etwa einer Stunde ab, die App erneuert es mit dem Refresh-Token.
+- Abrufen:
+  ```sh
+  curl -X POST https://zxrlbjtokqbxnbozelsp.supabase.co/rest/v1/rpc/muisti_progress \
+    -H "apikey: sb_publishable_m9iTnduMJWje6cwY8RMutw_X_WthQxW" -H "Authorization: Bearer <access token>" \
+    -H "Content-Type: application/json" -d '{"p_since": 0}'
+  ```
+  Antwort:
+  ```json
+  { "user": "<uuid>",
+    "totals": { "cards": 262, "mature": 40, "reviews": 20508, "first_review": 1676583686911 },
+    "reviews": [{ "id": 1676583686911, "ease": 3, "type": 1, "ms": 5400, "deck": "Mathe" }],
+    "next_since": 1676583686911 }
+  ```
+  - `reviews`: höchstens 1000 pro Aufruf, die ältesten zuerst. `id` ist der Zeitpunkt in Millisekunden (UTC).
+  - `ease` ist die Bewertung: 1 Nochmal, 2 Schwer, 3 Gut, 4 Einfach.
+  - `type`: 0 Lernen, 1 Wiederholung, 2 Neu lernen, 3 gefilterter Stapel, 4 manuell verschoben (zählt nicht als Lernen).
+  - `deck` ist der oberste Stapel.
+  - `mature`: Karten mit einem Abstand von mindestens 21 Tagen.
+  - **Nachholen ohne doppelt zu zählen:** `next_since` speichern und beim nächsten Mal als `p_since` schicken. Wiederholen, bis `reviews` leer ist.
+  - Wiederholungen, die auf dem Desktop gemacht werden, erscheinen erst nach dessen Sync (bis zu 5 Minuten).
+
 ## Tastatur
 
 Unter Windows `Strg` statt `⌘`.
