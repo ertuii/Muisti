@@ -449,7 +449,7 @@
             </div>
           {/if}
           {#if x.key === 'reminder' && features.reminder && rem}
-            <div class="pomo">
+            <div class="pomo reminder">
               <label>{t('Erinnern um')}<input type="time" bind:value={rem.time} onchange={saveReminder} /></label>
               <label class="extra"><input type="checkbox" bind:checked={rem.badge} onchange={saveReminder} />
                 <span>{t('Offene Karten am App-Symbol zeigen')}</span>
@@ -779,6 +779,8 @@
   .extra small { font-size: 13px; }
   .pomo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin-left: 28px; max-width: 640px; }
   .pomo label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+  .reminder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; }
+  .reminder input[type='time'] { width: 8.5em; }
   .pomo label.extra { flex-direction: row; align-items: center; gap: 8px; align-self: end; padding-bottom: 6px; }
   .pomo-note { margin-left: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 62ch; }
   .row span { margin-right: 8px; }
