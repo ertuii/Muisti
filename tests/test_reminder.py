@@ -53,29 +53,46 @@ assert p["EnvironmentVariables"]["MUISTI_DIR"] == os.environ["MUISTI_DIR"]
 cmd = notify.schtasks_create("07:05")
 assert cmd[:2] == ["schtasks", "/Create"] and cmd[cmd.index("/ST") + 1] == "07:05" and "--remind" in cmd[-1]
 
-done = []
+b = plistlib.loads(notify.badge_plist())
+assert b["Label"] == notify.BADGE_LABEL and b["RunAtLoad"] and b["StartInterval"] == 1800
+assert b["ProgramArguments"][-1] == "--badge"
+
+done, badges = [], []
 notify.install, notify.uninstall = (lambda t: done.append(t)), (lambda: done.append("off"))
-notify.sync_helper({"time": "07:05"})
-notify.sync_helper({"time": "07:05"})  # unchanged: nothing to do
-notify.sync_helper({"time": "08:00"})
+notify.install_badge = lambda on: badges.append(on)
+notify.sync_helper({"time": "07:05", "badge": True})
+notify.sync_helper({"time": "07:05", "badge": True})  # unchanged: nothing to do
+notify.sync_helper({"time": "08:00", "badge": True})
+notify.sync_helper({"time": "08:00", "badge": False})
 notify.sync_helper(None)
 assert done == ["07:05", "08:00", "off"], done
+assert badges == [True, False], badges
 
 assert notify.message(1, "en") == ("Muisti", "1 card due")
 assert notify.message(5, None) == ("Muisti", "5 Karten fällig")
 
 # ---------- `Muisti --remind` (app closed: it opens the collection itself) ----------
 
-shown = []
+shown, badge = [], []
 notify.show = lambda title, body: shown.append(body)
+notify._badge_mac = lambda n, app_running=False: badge.append(n)
 core._close()
-notify.remind()  # switched off: no notification, and the job removes itself
-assert shown == [] and done[-1] == "off"
+notify.remind()  # switched off: no notification, and the jobs remove themselves
+assert shown == [] and done[-1] == "off" and badges[-1] is False
 core = Core(collection_path())
 core.save_features({"reminder": True})
 core._close()
 notify.remind()
 assert shown == ["3 Karten fällig"], shown
+if sys.platform == "darwin":
+    assert badge[-1] == 3, badge
+    notify.badge_job()  # every half hour: the count, no notification
+    assert badge[-1] == 3 and len(shown) == 1
+    core = Core(collection_path())
+    core.set_reminder({"time": "18:30", "badge": False})
+    core._close()
+    notify.badge_job()  # badge switched off: cleared, the job removes itself
+    assert badge[-1] == 0 and badges[-1] is False
 
 # ---------- web push timing (web-api/reminders.py) ----------
 

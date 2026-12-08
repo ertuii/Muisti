@@ -16,6 +16,8 @@ import urllib.request
 from pathlib import Path
 
 LABEL = "app.muisti.reminder"  # LaunchAgent label
+BADGE_LABEL = "app.muisti.badge"  # macOS: keeps the Dock badge current while the app is closed
+BADGE_EVERY = 1800  # seconds
 TASK = "Muisti Erinnerung"  # Windows task name
 
 TEXTS = {
@@ -32,24 +34,32 @@ def message(n: int, lang: str | None) -> tuple[str, str]:
 
 # ---------- the background job ----------
 
-def command() -> list[str]:
-    """What the system runs at the reminder time. Absolute paths: launchd and the Task Scheduler have no PATH."""
+def command(flag: str = "--remind") -> list[str]:
+    """What the system runs. Absolute paths: launchd and the Task Scheduler have no PATH."""
     if getattr(sys, "frozen", False):
-        return [sys.executable, "--remind"]
-    return [sys.executable, "-m", "muisti", "--remind"]  # development: the project's venv python
+        return [sys.executable, flag]
+    return [sys.executable, "-m", "muisti", flag]  # development: the project's venv python
 
 
-def _plist_path() -> Path:
-    return Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+def _plist_path(label: str = LABEL) -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
+
+
+def _agent(label: str, flag: str, **when) -> bytes:
+    d = {"Label": label, "ProgramArguments": command(flag), "ProcessType": "Interactive", **when}
+    if os.environ.get("MUISTI_DIR"):  # a separate profile reminds about its own cards
+        d["EnvironmentVariables"] = {"MUISTI_DIR": os.environ["MUISTI_DIR"]}
+    return plistlib.dumps(d)
 
 
 def plist(time_: str) -> bytes:
     h, m = (int(x) for x in time_.split(":"))
-    d = {"Label": LABEL, "ProgramArguments": command(), "StartCalendarInterval": {"Hour": h, "Minute": m},
-         "ProcessType": "Interactive"}
-    if os.environ.get("MUISTI_DIR"):  # a separate profile reminds about its own cards
-        d["EnvironmentVariables"] = {"MUISTI_DIR": os.environ["MUISTI_DIR"]}
-    return plistlib.dumps(d)
+    return _agent(LABEL, "--remind", StartCalendarInterval={"Hour": h, "Minute": m})
+
+
+def badge_plist() -> bytes:
+    """At login and every half hour: the badge shows today's count even if Muisti wasn't opened."""
+    return _agent(BADGE_LABEL, "--badge", RunAtLoad=True, StartInterval=BADGE_EVERY)
 
 
 def schtasks_create(time_: str) -> list[str]:
@@ -62,45 +72,64 @@ def _run(args: list[str]):
     return subprocess.run(args, capture_output=True, creationflags=flags)
 
 
+def _launch_agent(label: str, data: bytes | None):
+    """Load the LaunchAgent with this plist (None: unload and remove it). Unchanged: nothing to do."""
+    f = _plist_path(label)
+    domain = f"gui/{os.getuid()}"
+    if data is None:
+        if f.exists():
+            _run(["launchctl", "bootout", f"{domain}/{label}"])
+            f.unlink()
+        return
+    if f.exists() and f.read_bytes() == data:
+        return
+    f.parent.mkdir(parents=True, exist_ok=True)
+    _run(["launchctl", "bootout", f"{domain}/{label}"])
+    f.write_bytes(data)
+    _run(["launchctl", "bootstrap", domain, str(f)])
+
+
 def install(time_: str) -> None:
     if sys.platform == "darwin":
-        f = _plist_path()
-        data = plist(time_)
-        if f.exists() and f.read_bytes() == data:
-            return
-        f.parent.mkdir(parents=True, exist_ok=True)
-        domain = f"gui/{os.getuid()}"
-        _run(["launchctl", "bootout", f"{domain}/{LABEL}"])
-        f.write_bytes(data)
-        _run(["launchctl", "bootstrap", domain, str(f)])
+        _launch_agent(LABEL, plist(time_))
     elif sys.platform == "win32":
         _run(schtasks_create(time_))
 
 
 def uninstall() -> None:
     if sys.platform == "darwin":
-        f = _plist_path()
-        if f.exists():
-            _run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"])
-            f.unlink()
+        _launch_agent(LABEL, None)
     elif sys.platform == "win32":
         _run(["schtasks", "/Delete", "/F", "/TN", TASK])
 
 
+def install_badge(on: bool) -> None:
+    """macOS only: Windows can't badge a closed app's taskbar button."""
+    if sys.platform == "darwin":
+        _launch_agent(BADGE_LABEL, badge_plist() if on else None)
+
+
 _helper_state = object()  # what install/uninstall last did in this process (each start checks once)
+_badge_state = object()
 
 
 def sync_helper(reminder: dict | None) -> None:
-    """Install, move or remove the background job to match the setting (None = off). Only acts on a change."""
-    global _helper_state
+    """Install, move or remove the background jobs to match the setting (None = off). Only acts on a change."""
+    global _helper_state, _badge_state
     want = reminder and reminder["time"]
-    if want == _helper_state:
-        return
-    _helper_state = want
-    try:
-        install(want) if want else uninstall()
-    except Exception:
-        pass
+    if want != _helper_state:
+        _helper_state = want
+        try:
+            install(want) if want else uninstall()
+        except Exception:
+            pass
+    badge = bool(reminder and reminder.get("badge"))
+    if badge != _badge_state:
+        _badge_state = badge
+        try:
+            install_badge(badge)
+        except Exception:
+            pass
 
 
 # ---------- badge ----------
@@ -109,23 +138,42 @@ _badge = [None]
 
 
 def set_badge(window, n: int) -> None:
-    if n == _badge[0] or window is None:
+    if n == _badge[0]:
         return
     _badge[0] = n
     try:
         if sys.platform == "darwin":
-            _badge_mac(n)
-        elif sys.platform == "win32":
+            # own thread: the first time macOS asks for permission and waits, and the caller holds the core lock
+            threading.Thread(target=_badge_mac, args=(n, True), daemon=True).start()
+        elif sys.platform == "win32" and window is not None:
             _badge_win(window, n)
     except Exception:
         pass
 
 
-def _badge_mac(n: int):
+def _badge_mac(n: int, app_running: bool = False):
+    """Through the notification center (macOS 14+): the number stays on the Dock icon after the app quits.
+    Otherwise (older macOS, development without an app bundle) the Dock tile, which only shows while the app runs."""
+    try:
+        center = _center()
+        if center is not None and center.respondsToSelector_("setBadgeCount:withCompletionHandler:") and _authorize(center):
+            done = threading.Event()
+            center.setBadgeCount_withCompletionHandler_(n, lambda err: done.set())
+            done.wait(10)
+            if app_running:
+                _dock_label("")  # nothing twice
+            return
+    except Exception:
+        pass
+    if app_running:
+        _dock_label(str(n) if n else "")
+
+
+def _dock_label(text: str):
     import AppKit
     from PyObjCTools import AppHelper
 
-    AppHelper.callAfter(lambda: AppKit.NSApp.dockTile().setBadgeLabel_(str(n) if n else ""))  # AppKit: main thread
+    AppHelper.callAfter(lambda: AppKit.NSApp.dockTile().setBadgeLabel_(text))  # AppKit: main thread
 
 
 def _badge_win(window, n: int):
@@ -195,26 +243,47 @@ def show(title: str, body: str) -> None:
         pass
 
 
-def _show_mac(title: str, body: str):
+def _center():
+    """macOS notification center, only in the built app (it needs a bundle; without one it would abort)."""
     from Foundation import NSBundle
 
-    if NSBundle.mainBundle().bundleIdentifier():  # the built app: a real notification under Muisti's name and icon
+    if not NSBundle.mainBundle().bundleIdentifier():
+        return None
+    import UserNotifications as UN
+
+    return UN.UNUserNotificationCenter.currentNotificationCenter()
+
+
+_auth: list = []  # (granted, error) once asked in this process
+
+
+def _authorize(center) -> bool:
+    """Alerts, sound and the icon badge; the first time macOS asks and this waits for the answer."""
+    if not _auth:
+        import UserNotifications as UN
+
+        done = threading.Event()
+
+        def granted(ok, err):
+            _auth.append((bool(ok), err))
+            done.set()
+
+        center.requestAuthorizationWithOptions_completionHandler_(
+            UN.UNAuthorizationOptionAlert | UN.UNAuthorizationOptionSound | UN.UNAuthorizationOptionBadge, granted)
+        if not done.wait(60):
+            return False
+        if os.environ.get("MUISTI_DEBUG"):
+            print("notification permission:", _auth, file=sys.stderr)
+    return _auth[0][0]
+
+
+def _show_mac(title: str, body: str):
+    center = _center()
+    if center is not None:  # the built app: a real notification under Muisti's name and icon
         try:
             import UserNotifications as UN
 
-            center = UN.UNUserNotificationCenter.currentNotificationCenter()
-            done = threading.Event()
-            allowed = []
-
-            def granted(ok, err):
-                allowed.append((ok, err))
-                done.set()
-
-            center.requestAuthorizationWithOptions_completionHandler_(UN.UNAuthorizationOptionAlert | UN.UNAuthorizationOptionSound, granted)
-            done.wait(60)  # the first time macOS asks, and waits for an answer
-            if os.environ.get("MUISTI_DEBUG"):
-                print("notification permission:", allowed, file=sys.stderr)
-            if allowed and allowed[0][0]:
+            if _authorize(center):
                 content = UN.UNMutableNotificationContent.alloc().init()
                 content.setTitle_(title)
                 content.setBody_(body)
@@ -224,7 +293,7 @@ def _show_mac(title: str, body: str):
                 center.addNotificationRequest_withCompletionHandler_(req, lambda err: sent.set())
                 sent.wait(10)
                 return
-            if allowed and allowed[0][1] is None:
+            if _auth and _auth[0][1] is None:
                 return  # the user said no: respect it (an error, e.g. an unsigned app, falls back below)
         except Exception:
             pass
@@ -275,11 +344,11 @@ def _rpc(method: str):
     return body["result"]
 
 
-def due_now() -> tuple[int, str | None] | None:
-    """(due cards, language), or None when the reminder is switched off."""
+def due_now() -> tuple[int, str | None, bool] | None:
+    """(due cards, language, badge on), or None when the reminder is switched off."""
     ov = _rpc("overview")
     if ov is not None:
-        lang = _rpc("language")
+        lang, badge = _rpc("language"), _rpc("reminder")["badge"]
     else:
         from .core import Core
 
@@ -291,12 +360,12 @@ def due_now() -> tuple[int, str | None] | None:
                 except Exception:
                     pass  # offline: count what's here
             ov = core.overview()
-            lang = core.language()
+            lang, badge = core.language(), core.reminder()["badge"]
         finally:
             core._close()
     if not ov["features"].get("reminder"):
         return None
-    return ov["due"], lang
+    return ov["due"], lang, badge
 
 
 def remind() -> None:
@@ -306,7 +375,27 @@ def remind() -> None:
         return
     if not got:
         uninstall()  # switched off on another device while this one was closed
+        install_badge(False)
+        if sys.platform == "darwin":
+            _badge_mac(0)
         return
-    n, lang = got
+    n, lang, badge = got
     if n:
         show(*message(n, lang))
+    if sys.platform == "darwin":
+        _badge_mac(n if badge else 0)
+
+
+def badge_job() -> None:
+    """`Muisti --badge` (macOS, every half hour): today's count on the Dock icon, no notification."""
+    if _rpc("features") is not None:
+        return  # the open app keeps its badge current itself
+    try:
+        got = due_now()
+    except Exception:
+        return
+    if not got or not got[2]:
+        _badge_mac(0)
+        install_badge(False)  # switched off on another device while this one was closed
+        return
+    _badge_mac(got[0])
