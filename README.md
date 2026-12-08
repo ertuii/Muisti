@@ -116,12 +116,12 @@ Fremde Apps (z. B. eine Gamification-App) lesen den Lernstand eines Nutzers, nac
   ```sh
   curl -X POST https://zxrlbjtokqbxnbozelsp.supabase.co/rest/v1/rpc/muisti_progress \
     -H "apikey: sb_publishable_m9iTnduMJWje6cwY8RMutw_X_WthQxW" -H "Authorization: Bearer <access token>" \
-    -H "Content-Type: application/json" -d '{"p_since": 0}'
+    -H "Content-Type: application/json" -d '{"p_since": 0, "p_tz": "Europe/Berlin"}'
   ```
   Antwort:
   ```json
   { "user": "<uuid>",
-    "totals": { "cards": 262, "mature": 40, "reviews": 20508, "first_review": 1676583686911 },
+    "totals": { "cards": 262, "mature": 40, "reviews": 20508, "first_review": 1676583686911, "due_today": 16 },
     "reviews": [{ "id": 1676583686911, "ease": 3, "type": 1, "ms": 5400, "deck": "Mathe" }],
     "next_since": 1676583686911 }
   ```
@@ -130,8 +130,9 @@ Fremde Apps (z. B. eine Gamification-App) lesen den Lernstand eines Nutzers, nac
   - `type`: 0 Lernen, 1 Wiederholung, 2 Neu lernen, 3 gefilterter Stapel, 4 manuell verschoben (zählt nicht als Lernen).
   - `deck` ist der oberste Stapel.
   - `mature`: Karten mit einem Abstand von mindestens 21 Tagen.
+  - `due_today`: heute fällige Karten, dieselbe Annäherung wie die Zahl am App-Symbol (ohne abweichende Stapel-Limits und Prüfungstempo). Der Lerntag hängt von `p_tz` ab (IANA-Zeitzone des Nutzers, Standard `Europe/Berlin`). Eine ungültige Zone ergibt einen Fehler.
   - **Nachholen ohne doppelt zu zählen:** `next_since` speichern und beim nächsten Mal als `p_since` schicken. Wiederholen, bis `reviews` leer ist.
-  - Wiederholungen, die auf dem Desktop gemacht werden, erscheinen erst nach dessen Sync (bis zu 5 Minuten).
+  - Wiederholungen, die auf dem Desktop gemacht werden, erscheinen erst nach dessen Sync: beim Start, dann alle 5 Minuten, nie während einer Lernsitzung, offline erst beim nächsten Online-Sync. Weil `id` der Zeitpunkt auf dem Gerät ist, kann eine spät synchronisierte Wiederholung unter einem schon gelieferten `next_since` liegen und wird dann übersprungen. Die App sollte `id` als eindeutigen Schlüssel nutzen, damit nichts doppelt zählt.
 
 ## Tastatur
 
