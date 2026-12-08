@@ -450,14 +450,14 @@
           {/if}
           {#if x.key === 'reminder' && features.reminder && rem}
             <div class="pomo">
-              <label>{t('Uhrzeit')}<input type="time" bind:value={rem.time} onchange={saveReminder} /></label>
+              <label>{t('Erinnern um')}<input type="time" bind:value={rem.time} onchange={saveReminder} /></label>
               <label class="extra"><input type="checkbox" bind:checked={rem.badge} onchange={saveReminder} />
-                <span>{t('Zahl der fälligen Karten am App-Symbol')}</span>
+                <span>{t('Offene Karten am App-Symbol zeigen')}</span>
               </label>
             </div>
             <div class="pomo-note">
               {#if !web}
-                <small class="muted">{t('Die Erinnerung kommt auch, wenn Muisti geschlossen ist. Die Zahl am Symbol steht dort, solange Muisti läuft.')}</small>
+                <small class="muted">{t('Die Erinnerung kommt auch, wenn Muisti geschlossen ist.')}</small>
               {:else if pushState === 'ok'}
                 <small class="muted">{t('Dieses Gerät bekommt die Erinnerung, auch wenn Muisti geschlossen ist.')}</small>
               {:else if pushState === 'unsupported'}
