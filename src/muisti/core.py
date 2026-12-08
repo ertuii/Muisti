@@ -108,6 +108,7 @@ class Core:
         self._window = None  # set by app.py for file dialogs
         self._current = None  # (card, states) of the card being studied
         self._typed = None  # (expected, combining) when the current card has {{type:Field}}
+        self._on_reminder = None  # set by app.py: (reminder setting, due count for the badge) -> dock / helper
 
     def _close(self):
         self._col.close()
@@ -718,6 +719,7 @@ class Core:
         out["media"] = cloud.sync_media(self._col, acc)
         if out["received"]:
             self._current = self._typed = None
+            self._reminder_changed()  # the reminder may have been changed on another device
         return out
 
     # ---------- studying ----------
@@ -898,7 +900,8 @@ class Core:
     # ---------- optional features (stored in the collection, so they travel with backups and sync) ----------
     # keys keep the old "betteranki." prefix: renaming them would drop settings and exam dates from existing collections
 
-    _FEATURES = {"exams": False, "plan": False, "weak": False, "inbox": True, "hard_wrong": False, "pomodoro": False}
+    _FEATURES = {"exams": False, "plan": False, "weak": False, "inbox": True, "hard_wrong": False, "pomodoro": False,
+                 "reminder": False}
     _POMODORO = {"focus": 25, "short": 5, "long": 15, "every": 4}  # minutes; "every": a long break after n rounds
 
     @_locked
@@ -933,6 +936,32 @@ class Core:
             out[k] = v
         self._col.set_config("betteranki.pomodoro", out)
 
+    _REMINDER = {"time": "18:00", "badge": True}  # daily reminder (local time) and the due count on the app icon
+
+    @_locked
+    def reminder(self) -> dict:
+        return {**self._REMINDER, **self._col.get_config("muisti.reminder", {})}
+
+    @_locked
+    def set_reminder(self, r: dict) -> None:
+        time_ = str(r.get("time", self._REMINDER["time"]))
+        h, _, m = time_.partition(":")
+        if not (h.isdigit() and m.isdigit() and int(h) < 24 and int(m) < 60):
+            raise ValueError(f"time: {time_}")
+        self._col.set_config("muisti.reminder", {"time": f"{int(h):02d}:{int(m):02d}", "badge": bool(r.get("badge", True))})
+        self._reminder_changed()
+
+    def _reminder_changed(self, due: int | None = None):
+        """Desktop only (app.py sets the hook): keep the background reminder and the dock badge in line with the setting."""
+        if not self._on_reminder:
+            return
+        try:
+            on = self.features()["reminder"]
+            r = self.reminder()
+            self._on_reminder(r if on else None, (self._due_today() if due is None else due) if on and r["badge"] else 0)
+        except Exception:
+            pass  # a reminder must never break the app
+
     @_locked
     def language(self) -> str | None:
         return self._col.get_config("betteranki.lang", None)
@@ -958,6 +987,7 @@ class Core:
     @_locked
     def save_features(self, features: dict) -> None:
         self._col.set_config("betteranki.features", {k: bool(features[k]) for k in self._FEATURES if k in features})
+        self._reminder_changed()
 
     # ---------- 1. exam dates ----------
 
@@ -1370,6 +1400,7 @@ class Core:
         if features["exams"]:
             self._follow_exams()  # before counting: the limit decides how many new cards are due
         due = self._due_today()
+        self._reminder_changed(due)
         return {
             "due": due,
             "minutes": round(due * avg_secs / 60),

@@ -24,6 +24,16 @@ def _selfcheck() -> None:
 def main() -> None:
     if "--selfcheck" in sys.argv:
         _selfcheck()
+    if "--remind" in sys.argv:  # started by the system at the reminder time (notify.py)
+        from .notify import remind
+
+        remind()
+        return
+    if "--badge" in sys.argv:  # macOS: started every half hour to keep the Dock badge current (notify.py)
+        from .notify import badge_job
+
+        badge_job()
+        return
     if "--mcp" in sys.argv:
         from .mcp_server import run
     else:

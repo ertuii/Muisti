@@ -827,5 +827,16 @@
  "Voreinstellung „{name}“ gelöscht": "Preajuste «{name}» eliminado",
  "„{name}“ umbenennen": "Renombrar «{name}»",
  "„{name}“ löschen": "Eliminar «{name}»",
- "{n} Stapel wechseln auf „{name}“, wirklich löschen?": "{n} mazos pasan a «{name}». ¿Eliminar de verdad?"
+ "{n} Stapel wechseln auf „{name}“, wirklich löschen?": "{n} mazos pasan a «{name}». ¿Eliminar de verdad?",
+ "Lern-Erinnerung": "Recordatorio de estudio",
+ "Erinnert dich täglich ans Lernen und zeigt am App-Symbol, wie viele Karten noch offen sind.": "Te recuerda estudiar cada día y muestra en el icono de la app cuántas tarjetas te quedan.",
+ "Erinnern um": "Recordarme a las",
+ "Offene Karten am App-Symbol zeigen": "Mostrar tarjetas pendientes en el icono",
+ "Die Erinnerung kommt auch, wenn Muisti geschlossen ist.": "El recordatorio llega también con Muisti cerrado.",
+ "Dieses Gerät bekommt die Erinnerung, auch wenn Muisti geschlossen ist.": "Este dispositivo recibe el recordatorio, aunque Muisti esté cerrado.",
+ "Auf iPhone und iPad: Muisti erst über „Teilen → Zum Home-Bildschirm“ hinzufügen und von dort öffnen.": "En iPhone y iPad: añade primero Muisti con «Compartir → Añadir a pantalla de inicio» y ábrelo desde allí.",
+ "Dieser Browser kann keine Mitteilungen empfangen.": "Este navegador no puede recibir notificaciones.",
+ "Mitteilungen sind für Muisti blockiert. Erlaube sie in den Einstellungen des Browsers bzw. des Systems.": "Las notificaciones están bloqueadas para Muisti. Permítelas en los ajustes del navegador o del sistema.",
+ "Auf diesem Gerät erinnern": "Recordarme en este dispositivo",
+ "Das hat nicht geklappt. Bitte später noch einmal versuchen.": "No ha funcionado. Inténtalo de nuevo más tarde."
 }

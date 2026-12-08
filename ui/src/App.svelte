@@ -50,7 +50,17 @@
     ;[decks, overview] = await Promise.all([api.decks(), api.overview()])
     if (overview.first_run && view.name === 'today') onboarding ??= 'choose'
     if (!web) api.cloud_account().then((a) => (linked = !!a), () => {})
+    if (web) webBadge() // the desktop sets its Dock/taskbar badge itself (core.py → notify.py)
   }
+
+  // installed web app: the due count on the icon (Zusatzfunktion "Erinnerung & Badge")
+  async function webBadge() {
+    const push = await import('./web/push.js')
+    const r = await api.reminder()
+    push.badge(overview.features.reminder && r.badge ? overview.due : 0)
+  }
+  // a renewed push subscription or a new time zone reaches the server (web/push.js)
+  if (web) Promise.all([import('./web/push.js'), api.features()]).then(([push, f]) => push.refresh(f.reminder)).catch(() => {})
 
   async function syncNow() {
     if (syncing) return

@@ -116,6 +116,38 @@
       pomo = await api.pomodoro()
     }
   }
+  let rem = $state(null) // daily reminder: {time, badge}
+  let pushState = $state('') // web: '', 'ok', 'denied', 'unsupported', 'error'
+  const push = web ? import('../web/push.js') : null
+  async function toggleExtra(key) {
+    if (web && key === 'reminder') {
+      // first, still inside the click: Safari only asks for permission from a user gesture
+      try {
+        const p = await push
+        if (features.reminder) pushState = await p.subscribe()
+        else await p.unsubscribe()
+      } catch (e) {
+        console.warn('push', e)
+        pushState = 'error'
+      }
+    }
+    await saveFeatures()
+  }
+  async function saveReminder() {
+    try {
+      await api.set_reminder($state.snapshot(rem))
+      await refresh()
+      notify(t('Gespeichert'))
+    } catch (e) {
+      fail(e)
+      rem = await api.reminder()
+    }
+  }
+  if (web) push.then((p) => {
+    if (!p.supported()) pushState = 'unsupported'
+    else if (Notification.permission === 'denied') pushState = 'denied'
+    else if (Notification.permission === 'granted') pushState = 'ok'
+  })
   let checking = $state(false)
 
   async function lookForUpdate() {
@@ -357,6 +389,7 @@
   api.app_version().then((v) => (version = v))
   api.features().then((f) => (features = f))
   api.pomodoro().then((p) => (pomo = p))
+  api.reminder().then((r) => (rem = r))
 
   const EXTRAS = ALL_EXTRAS.map((x) => ({ ...x, name: t(x.name), hint: t(x.hint) }))
 </script>
@@ -405,7 +438,7 @@
       <p class="muted">{t('Funktionen, die es in Anki nicht gibt. Schalte nur ein, was du brauchst.')} <button class="plain sm tour" onclick={onTour}>{t('Einführung ansehen')}</button></p>
       <div class="extras">
         {#each EXTRAS as x}
-          <label class="extra"><input type="checkbox" bind:checked={features[x.key]} onchange={saveFeatures} />
+          <label class="extra"><input type="checkbox" bind:checked={features[x.key]} onchange={() => toggleExtra(x.key)} />
             <span><b>{x.name}</b><small class="muted">{x.hint}</small></span>
           </label>
           {#if x.key === 'pomodoro' && features.pomodoro && pomo}
@@ -413,6 +446,32 @@
               {#each POMO_FIELDS as [k, label, max]}
                 <label>{t(label)}<input type="number" min="1" {max} step="1" bind:value={pomo[k]} onchange={savePomodoro} /></label>
               {/each}
+            </div>
+          {/if}
+          {#if x.key === 'reminder' && features.reminder && rem}
+            <div class="pomo reminder">
+              <label>{t('Erinnern um')}<input type="time" bind:value={rem.time} onchange={saveReminder} /></label>
+              <label class="extra"><input type="checkbox" bind:checked={rem.badge} onchange={saveReminder} />
+                <span>{t('Offene Karten am App-Symbol zeigen')}</span>
+              </label>
+            </div>
+            <div class="pomo-note">
+              {#if !web}
+                <small class="muted">{t('Die Erinnerung kommt auch, wenn Muisti geschlossen ist.')}</small>
+              {:else if pushState === 'ok'}
+                <small class="muted">{t('Dieses Gerät bekommt die Erinnerung, auch wenn Muisti geschlossen ist.')}</small>
+              {:else if pushState === 'unsupported'}
+                {#await push then p}
+                  <small class="muted">{p.needsHomeScreen()
+                    ? t('Auf iPhone und iPad: Muisti erst über „Teilen → Zum Home-Bildschirm“ hinzufügen und von dort öffnen.')
+                    : t('Dieser Browser kann keine Mitteilungen empfangen.')}</small>
+                {/await}
+              {:else if pushState === 'denied'}
+                <small class="muted">{t('Mitteilungen sind für Muisti blockiert. Erlaube sie in den Einstellungen des Browsers bzw. des Systems.')}</small>
+              {:else}
+                <button class="ghost sm" onclick={() => toggleExtra('reminder')}>{t('Auf diesem Gerät erinnern')}</button>
+                {#if pushState === 'error'}<small class="muted">{t('Das hat nicht geklappt. Bitte später noch einmal versuchen.')}</small>{/if}
+              {/if}
             </div>
           {/if}
         {/each}
@@ -720,6 +779,10 @@
   .extra small { font-size: 13px; }
   .pomo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin-left: 28px; max-width: 640px; }
   .pomo label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+  .reminder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; }
+  .reminder input[type='time'] { width: 8.5em; }
+  .pomo label.extra { flex-direction: row; align-items: center; gap: 8px; align-self: end; padding-bottom: 6px; }
+  .pomo-note { margin-left: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 62ch; }
   .row span { margin-right: 8px; }
   .login { display: flex; gap: 8px; flex-wrap: wrap; }
   .login input { flex: 1 1 200px; }
