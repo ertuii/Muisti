@@ -121,7 +121,7 @@ Fremde Apps (z. B. eine Gamification-App) lesen den Lernstand eines Nutzers, nac
   Antwort:
   ```json
   { "user": "<uuid>",
-    "totals": { "cards": 262, "mature": 40, "reviews": 20508, "first_review": 1676583686911, "due_today": 16 },
+    "totals": { "cards": 262, "mature": 40, "reviews": 20508, "first_review": 1676583686911, "due_today": 16, "day_start": 1796875200 },
     "reviews": [{ "id": 1676583686911, "cid": 1676580802434, "ease": 3, "ivl": 4, "type": 1, "ms": 5400, "deck": "Mathe" }],
     "next_since": 1676583686911 }
   ```
@@ -131,7 +131,8 @@ Fremde Apps (z. B. eine Gamification-App) lesen den Lernstand eines Nutzers, nac
   - `cid`: ID der Karte (ohne Inhalt). `ivl`: neues Intervall wie in Ankis Revlog. Positiv sind Tage bis zur nächsten Wiederholung, die Karte ist dann für heute fertig. Negativ sind Sekunden bis zum nächsten Lernschritt, die Karte kommt also heute wieder. 0 nur bei Typ 3 und 4.
   - `deck` ist der oberste Stapel.
   - `mature`: Karten mit einem Abstand von mindestens 21 Tagen.
-  - `due_today`: heute fällige Karten, dieselbe Annäherung wie die Zahl am App-Symbol (ohne abweichende Stapel-Limits und Prüfungstempo). Der Lerntag hängt von `p_tz` ab (IANA-Zeitzone des Nutzers, Standard `Europe/Berlin`). Eine ungültige Zone ergibt einen Fehler.
+  - `due_today`: heute fällige Karten, dieselbe Zählung wie die Zahl am App-Symbol (mit Stapel-Limits und Prüfungstempo; Zwischenebenen von Unterstapeln nur angenähert). Der Lerntag hängt von `p_tz` ab (IANA-Zeitzone des Nutzers, Standard `Europe/Berlin`). Eine ungültige Zone ergibt einen Fehler.
+  - `day_start`: Beginn des aktuellen Lerntags (Unix-Sekunden), mit dem Tageswechsel des Nutzers (nicht für alle 4 Uhr) in `p_tz`. Ändert er sich, hat ein neuer Tag begonnen. Heutige Wiederholungen sind die mit `id >= day_start * 1000`.
   - **Nachholen ohne doppelt zu zählen:** `next_since` speichern und beim nächsten Mal als `p_since` schicken. Wiederholen, bis `reviews` leer ist.
   - Wiederholungen, die auf dem Desktop gemacht werden, erscheinen erst nach dessen Sync: beim Start, dann alle 5 Minuten, nie während einer Lernsitzung, offline erst beim nächsten Online-Sync. Weil `id` der Zeitpunkt auf dem Gerät ist, kann eine spät synchronisierte Wiederholung unter einem schon gelieferten `next_since` liegen und wird dann übersprungen. Die App sollte `id` als eindeutigen Schlüssel nutzen, damit nichts doppelt zählt.
 
