@@ -38,7 +38,7 @@ ALLOWED = {
 # what Claude may run here through the connector (connector.py): the desktop MCP tools that touch no local files
 MCP_ALLOWED = {
     "decks", "create_deck", "rename_deck", "note_types", "add_note", "add_media", "inbox", "difficult_cards",
-    "weak_spots", "exam_plan", "search", "get_note", "update_note", "delete_notes", "suspend", "forget_cards",
+    "weak_spots", "exam_plan", "search", "get_note", "update_note", "delete_notes", "suspend", "flag", "forget_cards",
     "card_info", "stats", "statistics", "create_filtered_deck",
 }
 STORAGE = "storage:"  # path arguments that name a file in the user's storage folder (uploads, exports)

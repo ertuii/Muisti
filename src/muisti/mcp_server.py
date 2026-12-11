@@ -136,7 +136,8 @@ def exam_plan() -> list[dict]:
 
 @mcp.tool()
 def search_cards(query: str = "", limit: int = 100) -> list[dict]:
-    """Search with Anki syntax: 'deck:Spanisch', 'tag:verb', 'is:due', 'is:new', 'is:suspended', 'prop:ivl>30', 'rated:7', 'front:*haus*', free text. Empty = all."""
+    """Search with Anki syntax: 'deck:Spanisch', 'tag:verb', 'is:due', 'is:new', 'is:suspended', 'prop:ivl>30', 'rated:7', 'flag:1', 'front:*haus*', free text. Empty = all.
+    Each card row has its flag (0 = none, see flag_cards)."""
     return call("search", query=query, limit=limit)
 
 
@@ -162,6 +163,15 @@ def delete_notes(note_ids: list[int]) -> int:
 def suspend_cards(card_ids: list[int], suspended: bool = True) -> None:
     """Suspend (or unsuspend) cards."""
     return call("suspend", card_ids=card_ids, suspended=suspended)
+
+
+@mcp.tool()
+def flag_cards(card_ids: list[int], flag: int) -> None:
+    """Set a flag on cards: 0 none, 1 red, 2 orange, 3 green, 4 blue, 5 pink, 6 turquoise, 7 purple.
+    Read flags with search_cards (e.g. 'flag:1' finds red-flagged cards)."""
+    if not 0 <= flag <= 7:
+        raise ValueError("flag must be 0-7")
+    return call("flag", card_ids=card_ids, flag=flag)
 
 
 @mcp.tool()

@@ -93,7 +93,7 @@ In der App: **Einstellungen → Claude verbinden → Verbinden** (für Claude De
 
 Läuft die App, schreibt Claude direkt in die offene Sammlung (neue Karten erscheinen sofort im Eingang). Ist sie geschlossen, öffnet der MCP-Server die Sammlung selbst.
 
-Tools: `list_decks`, `create_deck`, `rename_deck`, `list_note_types`, `add_notes` (lehnt Dubletten ab), `add_media`, `current_card`, `search_cards`, `get_note`, `update_note`, `delete_notes`, `suspend_cards`, `card_info`, `collection_stats`, `review_statistics`, `create_filtered_deck`, `import_file`, `export_deck`, `list_inbox`, `difficult_cards`, `weak_spots`, `exam_plan`.
+Tools: `list_decks`, `create_deck`, `rename_deck`, `list_note_types`, `add_notes` (lehnt Dubletten ab), `add_media`, `current_card`, `search_cards`, `get_note`, `update_note`, `delete_notes`, `suspend_cards`, `flag_cards`, `card_info`, `collection_stats`, `review_statistics`, `create_filtered_deck`, `import_file`, `export_deck`, `list_inbox`, `difficult_cards`, `weak_spots`, `exam_plan`.
 
 Fertige Abläufe (MCP-Prompts): **Karten aus Material erstellen** (Skript, PDF oder Text → Karten, ohne Dubletten) und **Schwierige Karten verbessern** (oft vergessene Karten analysieren und nach deinem OK umformulieren).
 
