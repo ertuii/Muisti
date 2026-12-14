@@ -1012,6 +1012,13 @@ class Core:
         self._col.set_config(self._EXAM_AUTO, [*ids, deck_id] if auto else ids)
         self._follow_exams()
 
+    _EXAM_BUFFER = "muisti.examBuffer"  # days before the exam by which every new card is learned; unset = automatic
+
+    @_locked
+    def set_exam_buffer(self, days: int | None) -> None:
+        self._col.set_config(self._EXAM_BUFFER, None if days is None else max(0, int(days)))  # null syncs, removal doesn't
+        self._follow_exams()
+
     def _follow_exams(self) -> None:
         """Decks on automatic pace: the limit moves with the plan (cards added or suspended, days gone by)."""
         for p in self.exam_plan():
@@ -1026,6 +1033,7 @@ class Core:
 
         today = datetime.date.today()
         auto = self._col.get_config(self._EXAM_AUTO, [])
+        chosen = self._col.get_config(self._EXAM_BUFFER, None)
         out = []
         for did, date in sorted(self._exams().items(), key=lambda kv: kv[1]):
             if not self._col.decks.get(int(did), default=False):
@@ -1033,8 +1041,8 @@ class Core:
             days = (datetime.date.fromisoformat(date) - today).days
             ids = ",".join(map(str, self._col.decks.deck_and_child_ids(int(did))))
             new_left = self._col.db.scalar(f"select count() from cards where queue = 0 and did in ({ids})")
-            # ponytail: fixed rule, last fifth of the time (1–7 days) is for reviewing what was learned
-            buffer = min(7, max(1, days // 5))
+            # chosen days, else the last fifth of the time (1–7 days) is for reviewing what was learned
+            buffer = chosen if chosen is not None else min(7, max(1, days // 5))
             per_day = math.ceil(new_left / max(1, days - buffer)) if new_left and days > 0 else 0
             info = self._col.decks.get_deck_configs_for_update(int(did))
             lim = info.current_deck.limits
@@ -1413,6 +1421,7 @@ class Core:
             # nothing chosen and nothing learned yet: the UI asks for the extras and offers the tour
             "first_run": self._col.get_config("betteranki.features", None) is None and not self._col.card_count(),
             "exams": self.exam_plan() if features["exams"] else [],
+            "exam_buffer": self._col.get_config(self._EXAM_BUFFER, None),
             "inbox": self.inbox_count(),
         }
 
@@ -1435,7 +1444,13 @@ class Core:
         """Chart data from Anki's own graph engine, flattened for the UI."""
         from google.protobuf.json_format import MessageToDict
 
-        search = f'"deck:{self._col.decks.name(deck_id)}"' if deck_id else ""
+        if deck_id:
+            search = f'"deck:{self._col.decks.name(deck_id)}"'
+        else:  # the whole collection without the archive
+            from anki.collection import SearchNode
+            archived = [self._col.decks.name(i) for i in self._col.get_config(self._ARCHIVED, []) if self._col.decks.get(i, default=False)]
+            nodes = [SearchNode(negated=SearchNode(deck=n)) for n in archived]
+            search = self._col.build_search_string(*nodes) if nodes else ""
         g = MessageToDict(self._col._backend.graphs(search=search, days=days))
         period = {30: "oneMonth", 90: "threeMonths"}.get(days, "oneYear")
 
@@ -1474,8 +1489,13 @@ class Core:
         if hard_wrong:  # Anki's graphs count Hard as passed: take those answers out again
             import datetime
 
-            ids = ",".join(map(str, self._col.decks.deck_and_child_ids(deck_id))) if deck_id else ""
-            only = f" and (c.did in ({ids}) or c.odid in ({ids}))" if ids else ""
+            if deck_id:
+                ids = ",".join(map(str, self._col.decks.deck_and_child_ids(deck_id)))
+                only = f" and (c.did in ({ids}) or c.odid in ({ids}))"
+            else:
+                ids = ",".join(str(i) for d in self._col.get_config(self._ARCHIVED, []) if self._col.decks.get(d, default=False)
+                               for i in self._col.decks.deck_and_child_ids(d))
+                only = f" and c.did not in ({ids}) and c.odid not in ({ids})" if ids else ""
             hard = self._col.db.all(f"select r.id, r.type from revlog r join cards c on c.id = r.cid where r.ease = 2{only}")
             cutoff = self._col.sched.day_cutoff
             ago = lambda rid: (cutoff - rid // 1000 - 1) // 86400  # 0 = today

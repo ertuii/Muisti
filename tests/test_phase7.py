@@ -31,6 +31,8 @@ assert due > 0
 core.set_archived(b, True)  # a subdeck goes to the top level on its way into the archive
 arch = next(d for d in core.decks() if d["id"] == b)
 assert arch["name"] == "B" and arch["archived"] and core.overview()["due"] == 0 and core.plan_next() is None
+assert core.statistics()["card_counts"]["new"] == 0  # the archive stays out of the statistics
+assert core.statistics(b)["card_counts"]["new"] == 40  # unless asked for by name
 core.set_archived(b, False)
 assert core.overview()["due"] == due
 
@@ -42,6 +44,10 @@ assert plan["auto"] and plan["current"] == plan["per_day"] == 3 and core.deck_op
 for i in range(40):
     core.add_note(basic, b, [f"r{i}", "a"])
 assert core.overview()["exams"][0]["current"] == 5
+core.set_exam_buffer(10)  # 80 cards learned 10 days before the exam: 8 a day
+assert core.overview()["exam_buffer"] == 10 and core.exam_plan()[0]["current"] == 8
+core.set_exam_buffer(None)
+assert core.exam_plan()[0]["per_day"] == 5
 core.set_exam(b, None)
 assert not core.deck_options(b)["exam_auto"]
 print("ok")

@@ -64,7 +64,13 @@
       <div><button class="ghost sm" onclick={() => (examForm = { deckId: null, date: '' })}>{t('Prüfung eintragen')}</button></div>
     {/if}
     {#if overview.exams.length}
-      <p class="muted small">{t('Das Tempo verteilt die neuen Karten so, dass die letzten Tage vor der Prüfung nur noch zum Wiederholen bleiben.')} {t('Mit „Automatisch“ passt sich das Limit von selbst an, wenn Karten dazukommen oder ausgesetzt werden.')}</p>
+      <label class="buffer">
+        {t('Alle neuen Karten gelernt')}
+        <input type="number" min="0" max="60" placeholder={t('auto')} value={overview.exam_buffer ?? ''}
+          onchange={(ev) => run(() => api.set_exam_buffer(ev.currentTarget.value === '' ? null : Number(ev.currentTarget.value)))} />
+        {t('Tage vorher')}
+      </label>
+      <p class="muted small">{t('Das Tempo verteilt die neuen Karten so, dass die letzten Tage vor der Prüfung nur noch zum Wiederholen bleiben.')} {t('Leer lassen, dann bleibt das letzte Fünftel der Zeit frei (1 bis 7 Tage).')} {t('Mit „Automatisch“ passt sich das Limit von selbst an, wenn Karten dazukommen oder ausgesetzt werden.')}</p>
     {/if}
 </div>
 
@@ -78,6 +84,8 @@
   .exam-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-top: 10px; }
   .exam-form select { width: auto; }
   .small { font-size: 13px; margin-top: 6px; }
+  .buffer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; margin-top: 14px; }
+  .buffer input { width: 72px; }
   @media (max-width: 860px) {
     .exams { padding: 20px 16px 40px; }
     .exam-form select, .exam-form :global(.dp) { flex: 1 1 100%; }

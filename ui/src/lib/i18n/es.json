@@ -839,5 +839,9 @@
  "Mitteilungen sind für Muisti blockiert. Erlaube sie in den Einstellungen des Browsers bzw. des Systems.": "Las notificaciones están bloqueadas para Muisti. Permítelas en los ajustes del navegador o del sistema.",
  "Auf diesem Gerät erinnern": "Recordarme en este dispositivo",
  "Das hat nicht geklappt. Bitte später noch einmal versuchen.": "No ha funcionado. Inténtalo de nuevo más tarde.",
- "{name} kann dann sehen, wann und wie viel du lernst: deine Wiederholungen mit Bewertung, die Namen deiner Stapel und wie viele Karten du hast. Kartentexte sieht {name} nicht und kann nichts ändern.": "{name} podrá ver cuándo y cuánto estudias: tus repasos con su valoración, los nombres de tus mazos y cuántas tarjetas tienes. {name} no ve el texto de las tarjetas ni puede cambiar nada."
+ "{name} kann dann sehen, wann und wie viel du lernst: deine Wiederholungen mit Bewertung, die Namen deiner Stapel und wie viele Karten du hast. Kartentexte sieht {name} nicht und kann nichts ändern.": "{name} podrá ver cuándo y cuánto estudias: tus repasos con su valoración, los nombres de tus mazos y cuántas tarjetas tienes. {name} no ve el texto de las tarjetas ni puede cambiar nada.",
+ "Alle neuen Karten gelernt": "Todas las tarjetas nuevas aprendidas",
+ "auto": "auto",
+ "Leer lassen, dann bleibt das letzte Fünftel der Zeit frei (1 bis 7 Tage).": "Si lo dejas vacío, queda libre el último quinto del tiempo (de 1 a 7 días).",
+ "Tage vorher": "días antes"
 }

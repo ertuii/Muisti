@@ -11,6 +11,7 @@ import { lang, t as tr } from '../lib/i18n.js'
 const INBOX_TAG = 'Claude-Eingang'
 const FEATURES = { exams: false, plan: false, weak: false, inbox: true, hard_wrong: false, pomodoro: false, reminder: false }
 const EXAMS = 'betteranki.exams' // {deck_id: "YYYY-MM-DD"}, same key as the desktop
+const EXAM_BUFFER = 'muisti.examBuffer' // days before the exam by which every new card is learned; null = automatic
 const EXAM_AUTO = 'muisti.examAuto' // ids of decks whose new-cards limit follows the pace of their exam
 const ORDER = 'muisti.deckOrder' // every deck id in the order shown on "Heute"
 const ARCHIVED = 'muisti.archived' // ids of top-level decks in the archive
@@ -557,7 +558,7 @@ export function overview(past_days = 126, future_days = 28) {
   return {
     due, minutes: Math.round((due * (timeN ? timeSum / timeN / 1000 : 10)) / 60), streak,
     retention: total ? Math.round((100 * passed) / total) : null, past, future, overdue: overdue(tm),
-    features: features_, exams: features_.exams ? exam_plan() : [], inbox: inbox_count(),
+    features: features_, exams: features_.exams ? exam_plan() : [], exam_buffer: cfg(EXAM_BUFFER, null), inbox: inbox_count(),
     // nothing chosen and nothing learned yet: the UI asks for the extras and offers the tour
     first_run: !S.config.has('betteranki.features') && !S.cards.size,
   }
@@ -669,6 +670,11 @@ export function set_exam_auto(deck_id, auto) {
   followExams()
 }
 
+export function set_exam_buffer(days) {
+  setCfg(EXAM_BUFFER, days == null ? null : Math.max(0, Math.trunc(days)))
+  followExams()
+}
+
 /** Decks on automatic pace: the limit moves with the plan (cards added or suspended, days gone by). */
 function followExams() {
   // the deck's own limit, which the desktop reads as an individual value (core.py deck_options)
@@ -679,13 +685,15 @@ export function exam_plan() {
   const midnight = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
   const today = midnight(new Date())
   const auto = cfg(EXAM_AUTO, [])
+  const chosen = cfg(EXAM_BUFFER, null)
   return Object.entries(cfg(EXAMS, {})).sort((a, b) => a[1].localeCompare(b[1])).flatMap(([did, date]) => {
     const d = deckOf(did)
     if (!d) return [] // deck was deleted
     const [y, m, dd] = date.split('-').map(Number)
     const days = Math.round((Date.UTC(y, m - 1, dd) - today) / 864e5)
     const newLeft = cardsIn(subtree(d.id)).filter((c) => c.queue === 0).length
-    const buffer = Math.min(7, Math.max(1, Math.floor(days / 5))) // the last fifth (1–7 days) is for reviewing
+    // chosen days, else the last fifth (1–7 days) is for reviewing
+    const buffer = chosen ?? Math.min(7, Math.max(1, Math.floor(days / 5)))
     const perDay = newLeft && days > 0 ? Math.ceil(newLeft / Math.max(1, days - buffer)) : 0
     return [{ deck_id: d.id, name: d.name, date, days, new_left: newLeft, per_day: perDay, current: d.newLimit ?? confOf(d).new.perDay, buffer, auto: auto.includes(d.id) }]
   })
