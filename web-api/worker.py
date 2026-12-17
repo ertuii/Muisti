@@ -31,7 +31,7 @@ from muisti.core import Core  # noqa: E402
 ALLOWED = {
     "statistics", "weak_spots", "difficult_cards", "card_info", "set_due_date",
     "deck_options", "save_deck_options", "overwrite_preset", "new_preset", "rename_preset", "delete_preset", "optimize_fsrs",
-    "create_filtered_deck", "rebuild_filtered_deck", "empty_filtered_deck", "prelearn", "end_prelearn", "practice",
+    "create_filtered_deck", "rebuild_filtered_deck", "empty_filtered_deck", "prelearn", "review_ahead", "end_prelearn", "practice",
     "notetype", "save_notetype", "add_notetype", "delete_notetype", "preview_template", "note_types",
     "inspect_import", "import_file", "export_deck", "export_collection", "search", "apply_exam_pace",
 }

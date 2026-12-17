@@ -169,6 +169,16 @@ export function reset_deck(deck_id) {
   return cards.length
 }
 
+// Anki's custom study "increase today's limit": a negative done-count lets that many more through (sched.limits)
+export function extend_limits(deck_id, newCards = 0, review = 0) {
+  const today = t().today
+  const done = (d, k) => (d[k]?.[0] === today ? d[k][1] : 0)
+  for (const id of subtree(deck_id)) {
+    const d = deckOf(id)
+    saveDeck({ ...d, newToday: [today, done(d, 'newToday') - newCards], revToday: [today, done(d, 'revToday') - review] })
+  }
+}
+
 // ---------- studying ----------
 
 let current = null // {card, results, typed, shown}

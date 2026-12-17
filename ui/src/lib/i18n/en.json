@@ -843,5 +843,11 @@
  "Alle neuen Karten gelernt": "All new cards learned",
  "auto": "auto",
  "Leer lassen, dann bleibt das letzte Fünftel der Zeit frei (1 bis 7 Tage).": "Leave it empty to keep the last fifth of the time free (1 to 7 days).",
- "Tage vorher": "days before"
+ "Tage vorher": "days before",
+ "Weiter lernen": "Keep studying",
+ "Mehr neue Karten": "More new cards",
+ "Mehr wiederholen": "More reviews",
+ "Los": "Go",
+ "In „{name}“ gibt es keine neuen Karten mehr.": "There are no new cards left in “{name}”.",
+ "In den nächsten Tagen ist hier nichts fällig.": "Nothing is due here in the coming days."
 }

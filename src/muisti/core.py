@@ -100,6 +100,11 @@ _SPEAKER = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
             '<path d="M19 5a10 10 0 0 1 0 14"/></svg>')
 
 
+def _esc_search(name: str) -> str:
+    """A deck or tag name inside an Anki search term."""
+    return re.sub(r'(["*_\\])', r"\\\1", name)
+
+
 class Core:
     def __init__(self, path: str | None = None):
         self._col = Collection(path or collection_path())
@@ -861,14 +866,14 @@ class Core:
     _PRELEARN = "Vorlernen"
     _TEMP = ("Vorlernen", "Üben:")  # temporary filtered decks, removed when their session ends
 
-    def _temp_deck(self, name: str, search: str, order: int = 6, resched: bool = True) -> int:
+    def _temp_deck(self, name: str, search: str, order: int = 6, resched: bool = True, limit: int = 9999) -> int:
         """A filtered deck for one session; previous ones of any temporary kind are removed first."""
         for d in self._col.decks.all_names_and_ids():
             if d.name.startswith(self._TEMP) and self._col.decks.is_filtered(d.id):
                 self._col.decks.remove([d.id])
         did = self._col.decks.new_filtered(name)
         d = self._col.decks.get(did)
-        d["terms"] = [[search, 9999, order]]
+        d["terms"] = [[search, limit, order]]
         d["resched"] = resched
         self._col.decks.save(d)
         if not self._col.sched.rebuild_filtered_deck(did).count:
@@ -890,6 +895,22 @@ class Core:
         if not did:
             raise ValueError(f"Am {when.strftime('%d.%m.')} ist nichts fällig.")
         return {"deck_id": did, "name": name, "count": len(self._col.decks.cids(did))}
+
+    @_locked
+    def review_ahead(self, deck_id: int, count: int) -> dict:
+        """The next `count` reviews of a deck that are due on later days, in a temporary deck (end of 'study more')."""
+        deck = self._col.decks.name(deck_id)
+        name = f"{self._PRELEARN}: {deck}"
+        did = self._temp_deck(name, f'"deck:{_esc_search(deck)}" is:review -is:suspended -is:buried prop:due>0', 6, limit=max(1, int(count)))
+        if not did:
+            raise ValueError("In den nächsten Tagen ist hier nichts fällig.")
+        return {"deck_id": did, "name": name, "count": len(self._col.decks.cids(did))}
+
+    @_locked
+    def extend_limits(self, deck_id: int, new: int = 0, review: int = 0) -> None:
+        """Today only: let `new` more new cards and `review` more reviews through (Anki's custom study)."""
+        self._col.decks.select(deck_id)
+        self._col.sched.extend_limits(int(new), int(review))
 
     @_locked
     def end_prelearn(self, deck_id: int) -> None:
@@ -1109,7 +1130,7 @@ class Core:
         return {"overall": overall, "reviews": total, "spots": spots}
 
     def _practice_search(self, kind: str, name: str, days: int, deck_id: int | None = None) -> str:
-        esc = lambda n: re.sub(r'(["*_\\])', r"\\\1", n)
+        esc = _esc_search
         scope = f'"tag:{esc(name)}"' if kind == "tag" else f'"deck:{esc(name)}"'
         if deck_id and kind == "tag":  # a tag's weak spot within the chosen deck
             scope += f' "deck:{esc(self._col.decks.name(deck_id))}"'

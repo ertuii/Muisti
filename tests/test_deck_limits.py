@@ -190,3 +190,20 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
     print("ok")
+
+
+def test_study_more_raises_todays_limit_and_pulls_reviews_ahead():
+    core = new_core()
+    a = core.create_deck("A_1")
+    for i in range(6):
+        core.add_note("Basic", "A_1", [f"q{i}", "x"])
+    core.save_deck_options(a, {**core.deck_options(a), "new_per_day": 2})
+    core.extend_limits(a, 3, 0)
+    assert {d["name"]: d["new"] for d in core.decks()}["A_1"] == 5
+
+    cids = core._col.decks.cids(a)
+    core.set_due_date(cids[:2], "5")  # reviews due in 5 days
+    r = core.review_ahead(a, 1)
+    assert r["count"] == 1 and r["name"] == "Vorlernen: A_1"
+    core.end_prelearn(r["deck_id"])
+    assert not core._col.decks.by_name(r["name"])

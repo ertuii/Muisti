@@ -132,3 +132,9 @@ test('set due date: new card becomes a review due then; a review keeps its inter
   assert.equal(setDue(rev, '1-7', t, () => 0.99).due, 107)
   assert.equal(setDue({ ...rev, did: 9, odid: 1, odue: 90, due: -1 }, '2', t).did, 1) // home from a filtered deck
 })
+
+test('study more: a negative done-count lets that many more through', () => {
+  const own = { ...conf, new: { ...conf.new, perDay: 4 } }
+  assert.equal(limits({ ...deck, newLimit: null, newToday: [t.today, 4 - 3] }, own, t.today).new, 3)
+  assert.equal(limits({ ...deck, newLimit: null, newToday: [t.today, -3] }, own, t.today).new, 7)
+})

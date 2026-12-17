@@ -843,5 +843,11 @@
  "Alle neuen Karten gelernt": "Todas las tarjetas nuevas aprendidas",
  "auto": "auto",
  "Leer lassen, dann bleibt das letzte Fünftel der Zeit frei (1 bis 7 Tage).": "Si lo dejas vacío, queda libre el último quinto del tiempo (de 1 a 7 días).",
- "Tage vorher": "días antes"
+ "Tage vorher": "días antes",
+ "Weiter lernen": "Seguir estudiando",
+ "Mehr neue Karten": "Más tarjetas nuevas",
+ "Mehr wiederholen": "Más repasos",
+ "Los": "Ir",
+ "In „{name}“ gibt es keine neuen Karten mehr.": "No quedan tarjetas nuevas en «{name}».",
+ "In den nächsten Tagen ist hier nichts fällig.": "Aquí no vence nada en los próximos días."
 }

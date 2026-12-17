@@ -9,7 +9,7 @@
 
   // temporary: a pre-learn/practice deck, removed again when the session ends
   // plan: the study plan across all decks (nearest exam first) for `minutes`
-  let { deckId, deckName, flat, notify, onExit, onOptions, temporary = false, practice = false, plan = false, minutes = 0, pomodoro = false } = $props()
+  let { deckId, deckName, flat, notify, onExit, onOptions, onAhead, temporary = false, practice = false, plan = false, minutes = 0, pomodoro = false } = $props()
 
   let card = $state(null)
   let done = $state(false)
@@ -33,6 +33,9 @@
   const sessionStart = Date.now()
   let answered = $state(0)
   let timeUp = $state(false)
+  let more = $state(false) // the done screen's "study more" choice is open
+  let moreNew = $state(10)
+  let moreRev = $state(50)
   // svelte-ignore state_referenced_locally
   let left = $state(minutes) // plan: minutes left, fixed per session
 
@@ -215,6 +218,15 @@
     if (temporary) await api.end_prelearn(deckId)
     onOptions(card.home_deck_id)
   })
+  // "study more" (Anki's custom study): raise today's limit; reviews fall back to pulling in later ones
+  const studyMore = act(async (kind) => {
+    const n = Math.max(1, Math.round(kind === 'new' ? moreNew : moreRev) || 1)
+    await api.extend_limits(deckId, kind === 'new' ? n : 0, kind === 'new' ? 0 : n)
+    await next()
+    if (card) return (more = false)
+    if (kind === 'new') return notify(t('In „{name}“ gibt es keine neuen Karten mehr.', { name: tmsg(deckName) }))
+    onAhead(await api.review_ahead(deckId, n))
+  })
   const focus = (el) => void setTimeout(() => el.focus()) // also when opened from inside the card frame
   const showInfo = act(async (id) => {
     if (id) info = await api.card_info(id)
@@ -325,8 +337,21 @@
         <h1>{temporary ? t('Geschafft.') : t('Fertig für heute.')}</h1>
         <p class="muted">{practice ? t('Geübt: Fälligkeiten und Lernstand deiner Karten bleiben unverändert.') : temporary ? t('Die Karten sind neu eingeplant. Lernkarten, die noch offen sind, kehren in ihre Stapel zurück.') : t('In „{name}“ ist gerade nichts mehr fällig. Lernkarten kommen nach ihrer Lernstufe zurück.', { name: deckName })}</p>
       {/if}
+      {#if more}
+        <form class="more" onsubmit={(e) => (e.preventDefault(), studyMore('new'))}>
+          <label for="more-new">{t('Mehr neue Karten')}</label>
+          <input id="more-new" class="sm num" type="number" min="1" bind:value={moreNew} use:focus />
+          <button class="sm">{t('Los')}</button>
+        </form>
+        <form class="more" onsubmit={(e) => (e.preventDefault(), studyMore('review'))}>
+          <label for="more-rev">{t('Mehr wiederholen')}</label>
+          <input id="more-rev" class="sm num" type="number" min="1" bind:value={moreRev} />
+          <button class="sm">{t('Los')}</button>
+        </form>
+      {/if}
       <div class="row">
         <button onclick={exit}>{t('Zur Übersicht')}</button>
+        {#if !plan && !temporary && !practice && !more}<button class="ghost" onclick={() => (more = true)}>{t('Weiter lernen')}</button>{/if}
         <button class="ghost" onclick={undo}>{t('Letzte Antwort rückgängig')}</button>
       </div>
     </div>
@@ -423,6 +448,9 @@
   .good { border-bottom: 3px solid var(--m-green); }
   .easy { border-bottom: 3px solid var(--m-blue); }
   .done { margin: auto; max-width: 52ch; display: flex; flex-direction: column; gap: 12px; padding: 32px; }
+  .more { display: flex; align-items: center; gap: 8px; }
+  .more label { flex: 1; }
+  .more input { width: 7ch; }
   .done h1 { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; }
   .row { display: flex; gap: 8px; margin-top: 12px; }
   .sheet-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.28); display: flex; justify-content: flex-end; z-index: 20; }
