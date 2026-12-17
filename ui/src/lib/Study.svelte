@@ -9,8 +9,11 @@
 
   // temporary: a pre-learn/practice deck, removed again when the session ends
   // plan: the study plan across all decks (nearest exam first) for `minutes`
-  let { deckId, deckName, flat, notify, onExit, onOptions, onAhead, temporary = false, practice = false, plan = false, minutes = 0, pomodoro = false } = $props()
+  let { deckId: startDeck, deckName: startName, flat, notify, onExit, onOptions, temporary: startTemp = false, practice = false, plan = false, minutes = 0, pomodoro = false } = $props()
 
+  // the session's deck; "study more" can switch it to a pulled-ahead temporary deck (no remount: leave_study would race)
+  // svelte-ignore state_referenced_locally
+  let deckId = $state(startDeck), deckName = $state(startName), temporary = $state(startTemp)
   let card = $state(null)
   let done = $state(false)
   let revealed = $state(false)
@@ -225,7 +228,9 @@
     await next()
     if (card) return (more = false)
     if (kind === 'new') return notify(t('In „{name}“ gibt es keine neuen Karten mehr.', { name: tmsg(deckName) }))
-    onAhead(await api.review_ahead(deckId, n))
+    const r = await api.review_ahead(deckId, n)
+    ;[deckId, deckName, temporary, more] = [r.deck_id, r.name, true, false]
+    await next()
   })
   const focus = (el) => void setTimeout(() => el.focus()) // also when opened from inside the card frame
   const showInfo = act(async (id) => {
