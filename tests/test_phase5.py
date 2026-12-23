@@ -197,6 +197,16 @@ assert core.reported_notes("Andere") == []
 assert not core._is_topic("Quelle::x") and not core._is_topic("Meldung::unklar") and core._is_topic("zelle")
 assert core.resolve_reports([nid]) == 1 and core.reported_notes() == [] and core.resolve_reports([nid]) == 0
 assert sorted(core.get_note(nid)["tags"]) == ["Quelle::Skript_S._1", "zelle"]
+# adding sources later: only notes without one, in pages that stay stable while sources are filled in
+todo = core.notes_without_source("Bio", limit=3)
+assert len(todo) == 3 and nid not in [n["note_id"] for n in todo] and todo[0]["fields"]["Back" if "Back" in todo[0]["fields"] else list(todo[0]["fields"])[1]] == "Antwort", todo
+r = core.set_sources([{"note_id": todo[0]["note_id"], "source": "Skript  Bio, S. 7"}, {"note_id": todo[1]["note_id"], "source": " "}, {"note_id": 1, "source": "x"}])
+assert r == {"set": 1, "skipped": [todo[1]["note_id"], 1]}, r
+assert "Quelle::Skript_Bio,_S._7" in core.get_note(todo[0]["note_id"])["tags"] and "zelle" in core.get_note(todo[0]["note_id"])["tags"]
+core.set_sources([{"note_id": todo[0]["note_id"], "source": "Buch"}])  # a new source replaces the old one
+assert [t for t in core.get_note(todo[0]["note_id"])["tags"] if t.startswith("Quelle")] == ["Quelle::Buch"]
+assert core.notes_without_source("Bio", limit=1)[0]["note_id"] == todo[1]["note_id"]
+assert core.notes_without_source("Bio", limit=1, after=todo[2]["note_id"])[0]["note_id"] > todo[2]["note_id"]
 
 core.set_exam(bio, None)
 assert core.exam_plan() == []

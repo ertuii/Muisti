@@ -7,6 +7,7 @@ import { renderCard, stripHtml, clozeNumbers, clozeTexts, compareAnswer } from '
 import { timing, limits, queue, newOrderFor, outcomes, label, revlogFor, isLeech, setDue } from './sched.js'
 import { search as runSearch } from './search.js'
 import { lang, t as tr } from '../lib/i18n.js'
+import { reasonOf, withoutReport } from '../lib/tags.js'
 
 const INBOX_TAG = 'Claude-Eingang'
 const FEATURES = { exams: false, plan: false, weak: false, inbox: true, hard_wrong: false, pomodoro: false, reminder: false }
@@ -472,6 +473,13 @@ export async function search(query = '', limit = 500) {
       suspended: c.queue === -1, flag: c.flags & 7,
     }
   })
+}
+
+/** Take the report off notes (as core.py). */
+export function resolve_reports(note_ids) {
+  const notes = note_ids.map((id) => S.notes.get(id)).filter((n) => n && reasonOf(tagsOf(n)))
+  write('notes', notes.map((n) => ({ ...n, tags: tagStr(withoutReport(tagsOf(n))), mod: now() })))
+  return notes.length
 }
 
 export function flag(card_ids, flag) {

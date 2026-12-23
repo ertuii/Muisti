@@ -2,7 +2,6 @@
 or opens the collection itself for the duration of one call when the app is closed."""
 
 import base64
-import re
 import json
 import threading
 import urllib.request
@@ -10,7 +9,7 @@ from pathlib import Path
 
 from mcp.server import MCPServer
 
-from .core import Core
+from .core import Core, source_tag
 from .server import INFO_FILE
 
 # the user may also have the web connector (web-api/connector.py) in the same Claude: say which collection this is
@@ -64,12 +63,6 @@ def rename_deck(deck_id: int, name: str) -> None:
 def list_note_types() -> list[dict]:
     """Note types with their field names (the keys of a note's "fields")."""
     return call("note_types")
-
-
-def source_tag(source: str | None) -> list[str]:
-    """As withSource in ui/src/lib/tags.js."""
-    s = "_".join(re.sub(":{2,}", ":", source or "").split())
-    return [f"Quelle::{s}"] if s else []
 
 
 @mcp.tool()
@@ -141,6 +134,20 @@ def reported_notes(deck: str | None = None) -> list[dict]:
 def resolve_reports(note_ids: list[int]) -> int:
     """Take the report off notes that are fixed (or fine as they are). Returns how many had one."""
     return call("resolve_reports", note_ids=note_ids)
+
+
+@mcp.tool()
+def notes_without_source(deck: str | None = None, limit: int = 50, after: int = 0) -> list[dict]:
+    """Notes that don't say where they come from, oldest first, fields as plain text. For the next page pass the last
+    note_id as `after`. Fill them in with set_sources."""
+    return call("notes_without_source", deck=deck, limit=limit, after=after)
+
+
+@mcp.tool()
+def set_sources(sources: list[dict]) -> dict:
+    """Say where notes come from: [{"note_id": 1, "source": "Skript DB2, S. 42"}]. Shown below the answer while studying.
+    Replaces a source the note already has; nothing else changes. Returns how many were set and the skipped note ids."""
+    return call("set_sources", sources=sources)
 
 
 @mcp.tool()
@@ -291,6 +298,24 @@ def gemeldete_karten_verbessern(deck: str = "") -> str:
 4. Ändere erst nach meinem OK: bestehende Karten mit update_note (der Lernstand bleibt erhalten), zusätzliche mit
    add_notes. Lösche nichts ohne mein ausdrückliches OK.
 5. Nimm danach die Meldung mit resolve_reports von den erledigten Karten."""
+
+
+@mcp.prompt(title="Quellen nachtragen")
+def quellen_nachtragen(material: str, deck: str = "") -> str:
+    """Match existing cards with a script or PDF and add where each one comes from."""
+    scope = f'aus dem Stapel "{deck}"' if deck else "(frag mich zuerst, welcher Stapel dazugehört)"
+    return f"""Trag bei meinen vorhandenen Karten {scope} nach, wo sie in diesem Material stehen:
+
+{material}
+
+So gehst du vor:
+1. Ist das ein Dateipfad oder Link, lies den Inhalt. Merk dir, was auf welcher Seite, Folie oder in welchem Kapitel steht.
+2. Hol die Karten ohne Quelle mit notes_without_source{f'(deck="{deck}")' if deck else ''}, seitenweise mit "after", bis nichts mehr kommt.
+3. Such zu jeder Karte die Stelle, an der ihre Antwort wirklich steht. Findest du sie nicht sicher, lass die Karte aus.
+   Rate nicht und erfinde keine Seitenzahl: eine falsche Quelle ist schlechter als keine.
+4. Zeig mir die Vorschläge als Tabelle (Karte, Quelle), einheitlich geschrieben (z. B. "Skript DB2, S. 42"), und sag, wie
+   viele Karten du nicht zuordnen konntest. Steht im Material etwas anderes als auf der Karte, nenn sie extra.
+5. Trag die Quellen erst nach meinem OK mit set_sources ein. Ändere sonst nichts an den Karten."""
 
 
 def run():

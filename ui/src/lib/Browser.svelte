@@ -1,10 +1,11 @@
 <script>
   import { untrack } from 'svelte'
-  import { Search, Flag, X, ChevronUp, ChevronDown } from '@lucide/svelte'
+  import { Search, Flag, MessageSquareWarning, X, ChevronUp, ChevronDown } from '@lucide/svelte'
   import { api, FLAG_COLORS } from './api.js'
   import Editor from './Editor.svelte'
   import CardInfo from './CardInfo.svelte'
   import { t, tmsg } from './i18n.js'
+  import { REASONS, reasonOf } from './tags.js'
 
   let { flat, run, notify } = $props()
 
@@ -39,7 +40,10 @@
     { q: 'rated:1', label: 'Heute gelernt' },
   ].map((s) => ({ ...s, label: t(s.label) }))
 
+  const reasonLabel = (tags) => { const r = reasonOf(tags); return r && t(REASONS.find((x) => x.key === r)?.label ?? r) }
+
   const ids = $derived([...selected])
+  const reported = $derived([...new Set(rows.filter((r) => selected.has(r.card_id) && reasonOf(r.tags)).map((r) => r.note_id))])
   const allSuspended = $derived(rows.filter((r) => selected.has(r.card_id)).every((r) => r.suspended))
 
   // Filters become plain Anki search terms, so the free-text field keeps full Anki syntax.
@@ -175,6 +179,10 @@
       </select>
       <select bind:value={status} aria-label={t('Nach Status filtern')}>
         {#each STATUS as s}<option value={s.q}>{s.label}</option>{/each}
+        <optgroup label={t('Als schlecht gemeldet')}>
+          <option value="tag:Meldung">{t('Alle gemeldeten')}</option>
+          {#each REASONS as r}<option value="tag:Meldung::{r.key}">{t(r.label)}</option>{/each}
+        </optgroup>
       </select>
       <span class="count muted num">{t(rows.length === 1 ? '{n} Karte' : '{n} Karten', { n: rows.length })}</span>
     </form>
@@ -193,6 +201,7 @@
           <option value="">{t('Verschieben nach')}</option>
           {#each flat as d}<option value={d.id}>{'\u2003'.repeat(d.depth)}{d.short}</option>{/each}
         </select>
+        {#if reported.length}<button class="ghost sm" title={t('Nimmt die Meldung von den ausgewählten Karten')} onclick={() => bulk(() => api.resolve_reports(reported), t('Meldung erledigt'))}>{t('Meldung erledigt')}</button>{/if}
         <button class="ghost sm" onclick={forget} onblur={() => (confirmReset = false)} title={t('Karten wieder als neu einplanen (Anki: Vergessen)')}>{confirmReset ? t('Wirklich zurücksetzen?') : t('Zurücksetzen')}</button>
         <button class="danger sm" onclick={remove} onblur={() => (confirmDelete = false)}>{confirmDelete ? t('Wirklich löschen?') : t('Löschen')}</button>
         <button class="plain sm clear" aria-label={t('Auswahl aufheben')} onclick={() => { selected = new Set(); active = null }}><X size={16} /></button>
@@ -212,6 +221,7 @@
               <td class="cb"><input type="checkbox" checked={selected.has(r.card_id)} onclick={(e) => { e.stopPropagation(); toggle(r) }} aria-label={t('Auswählen')} /></td>
               <td class="sort">
                 {#if r.flag}<Flag size={13} fill={flagColor(r.flag)} color={flagColor(r.flag)} />{/if}
+                {#if reasonOf(r.tags)}<span class="reason" title={t('Gemeldet: {r}', { r: reasonLabel(r.tags) })}><MessageSquareWarning size={13} />{#if status.startsWith('tag:Meldung')}<span class="why">{reasonLabel(r.tags)}</span>{/if}</span>{/if}
                 {r.sort || t('(leer)')}
               </td>
               <td class="muted">{r.deck}</td>
@@ -282,6 +292,7 @@
   tr.susp td { color: var(--ink-3); font-style: italic; }
   .sort { font-weight: 500; }
   .sort :global(svg) { vertical-align: -1px; margin-right: 4px; }
+  .reason { color: var(--ink-2); font-size: 13px; font-weight: 400; margin-right: 6px; }
   .cb { width: 40px; padding-right: 0; }
   .cb input { vertical-align: middle; }
   .empty { color: var(--ink-2); padding: 32px 12px; }
@@ -291,7 +302,7 @@
   .sheet { width: min(640px, 100%); height: 100%; background: var(--paper); padding: 28px 32px; overflow: auto; display: flex; flex-direction: column; gap: 20px; }
   .sheet h2 { font-size: 20px; font-weight: 750; }
   .sheet-head { display: flex; justify-content: space-between; align-items: center; }
-  @container (max-width: 640px) { .opt { display: none; } .c-deck { width: 32%; } .c-ivl { width: 64px; } }
+  @container (max-width: 640px) { .opt, .why { display: none; } .c-deck { width: 32%; } .c-ivl { width: 64px; } }
   @container (max-width: 420px) { .hint { display: none; } td { padding: 10px 6px; } .cb { width: 32px; } }
   @media (max-width: 720px) {
     .list { padding: 14px 12px 0; }

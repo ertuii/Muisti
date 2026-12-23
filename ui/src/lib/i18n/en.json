@@ -229,7 +229,6 @@
  "vorbei": "past",
  "in {d} Tagen": "in {d} days",
  "Trag ein, wann die Klausur zu einem Stapel ist. Die App rechnet aus, wie viele neue Karten du pro Tag lernen musst, und markiert die Prüfung im Zeitstrahl auf der Heute-Seite.": "Enter when the exam for a deck takes place. The app works out how many new cards you need to learn per day and marks the exam on the timeline on the Today page.",
- "Vorbei": "Over",
  "Alle Karten gelernt, jetzt nur noch wiederholen": "All cards learned, only reviewing from now on",
  "{n} neue Karte übrig": "{n} new card left",
  "{n} neue Karten übrig": "{n} new cards left",
@@ -865,5 +864,12 @@
  "Meldung zurückgenommen": "Report withdrawn",
  "Gemeldet: {r}": "Reported: {r}",
  "Was stimmt an der Karte nicht?": "What is wrong with this card?",
- "Karte ist schlecht …": "This card is bad …"
+ "Karte ist schlecht …": "This card is bad …",
+ "Als schlecht gemeldet": "Reported as bad",
+ "Alle gemeldeten": "All reported",
+ "Meldung erledigt": "Report resolved",
+ "Nimmt die Meldung von den ausgewählten Karten": "Takes the report off the selected cards",
+ "Stapel archivieren": "Archive deck",
+ "Viel Erfolg!": "Good luck!",
+ "Der Stapel verschwindet aus „Heute“ und kommt ins Archiv, die Prüfung aus dieser Liste. Karten und Lernstand bleiben.": "The deck leaves “Today” for the archive and the exam leaves this list. Cards and progress stay."
 }

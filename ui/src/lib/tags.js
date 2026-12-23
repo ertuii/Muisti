@@ -23,5 +23,7 @@ export function withSource(tags, text) {
   return [...withoutSource(tags), ...(s ? [SOURCE + s] : [])]
 }
 
+export const withoutReport = (tags) => without(tags, REPORT)
+
 /** One reason at a time; the same one again takes the report back. */
 export const withReport = (tags, reason) => [...without(tags, REPORT), ...(reasonOf(tags) === reason ? [] : [REPORT + reason])]

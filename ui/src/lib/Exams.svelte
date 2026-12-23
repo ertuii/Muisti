@@ -35,6 +35,16 @@
     }
   }
 
+  // Over: offer the archive, unless the deck is there already or a part of it still has an exam ahead.
+  const canArchive = (e) => {
+    const d = flat.find((x) => x.id === e.deck_id)
+    return d && !d.archived && !overview.exams.some((x) => x.days >= 0 && x.name.startsWith(`${e.name}::`))
+  }
+  const archive = (e) => run(async () => {
+    await api.set_archived(e.deck_id, true)
+    await api.set_exam(e.deck_id, null)
+  }, t('„{name}“ ist jetzt im Archiv', { name: e.name.split('::').at(-1) }))
+
   const examDate = (iso) => new Date(iso + 'T12:00').toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'long' })
   const until = (days) => (days === 0 ? t('heute') : days === 1 ? t('morgen') : days < 0 ? t('vorbei') : t('in {d} Tagen', { d: days }))
 </script>
@@ -51,8 +61,10 @@
           <span class="muted">{examDate(e.date)}, {until(e.days)}</span>
         </span>
         <span class="pace">
-          {#if e.days <= 0}
-            <span class="muted">{t('Vorbei')}</span>
+          {#if e.days < 0}
+            {#if canArchive(e)}<button class="ghost sm" title={t('Der Stapel verschwindet aus „Heute“ und kommt ins Archiv, die Prüfung aus dieser Liste. Karten und Lernstand bleiben.')} onclick={() => archive(e)}>{t('Stapel archivieren')}</button>{/if}
+          {:else if e.days === 0}
+            <span class="muted">{t('Viel Erfolg!')}</span>
           {:else if !e.new_left}
             <span class="muted">{t('Alle Karten gelernt, jetzt nur noch wiederholen')}</span>
           {:else}

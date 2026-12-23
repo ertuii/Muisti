@@ -100,6 +100,12 @@ _SPEAKER = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
             '<path d="M19 5a10 10 0 0 1 0 14"/></svg>')
 
 
+def source_tag(source: str | None) -> list[str]:
+    """As withSource in ui/src/lib/tags.js."""
+    s = "_".join(re.sub(":{2,}", ":", source or "").split())
+    return [f"Quelle::{s}"] if s else []
+
+
 def _esc_search(name: str) -> str:
     """A deck or tag name inside an Anki search term."""
     return re.sub(r'(["*_\\])', r"\\\1", name)
@@ -1291,6 +1297,33 @@ class Core:
                         "notetype": note.note_type()["name"], "deck": self._col.decks.name(card.odid or card.did),
                         "fields": dict(note.items()), "tags": note.tags})
         return out
+
+    @_locked
+    def notes_without_source(self, deck: str | None = None, limit: int = 50, after: int = 0) -> list[dict]:
+        """Notes without a source tag by id (= oldest first), from the one following `after`; fields as plain text."""
+        found = self._col.find_notes(f'-"tag:{self.SOURCE}*"' + (f' "deck:{_esc_search(deck)}"' if deck else ""))
+        out = []
+        for nid in sorted(n for n in found if n > after)[:limit]:
+            note = self._col.get_note(nid)
+            card = note.cards()[0]
+            out.append({"note_id": nid, "deck": self._col.decks.name(card.odid or card.did),
+                        "fields": {k: _strip(v) for k, v in note.items()}, "tags": note.tags})
+        return out
+
+    @_locked
+    def set_sources(self, sources: list[dict]) -> dict:
+        """[{note_id, source}]: each note's source, replacing an older one. Skips empty sources and unknown notes."""
+        skipped, n = [], 0
+        for s in sources:
+            nid, tag = s["note_id"], source_tag(s.get("source"))
+            if not tag or not self._col.db.scalar("select 1 from notes where id = ?", nid):
+                skipped.append(nid)
+                continue
+            note = self._col.get_note(nid)
+            note.tags = [t for t in note.tags if not t.lower().startswith(self.SOURCE.lower())] + tag
+            self._col.update_note(note)
+            n += 1
+        return {"set": n, "skipped": skipped}
 
     @_locked
     def resolve_reports(self, note_ids: list[int]) -> int:

@@ -229,7 +229,6 @@
  "vorbei": "pasado",
  "in {d} Tagen": "en {d} días",
  "Trag ein, wann die Klausur zu einem Stapel ist. Die App rechnet aus, wie viele neue Karten du pro Tag lernen musst, und markiert die Prüfung im Zeitstrahl auf der Heute-Seite.": "Indica cuándo es el examen de un mazo. La app calcula cuántas tarjetas nuevas debes aprender al día y marca el examen en la línea de tiempo de la página Hoy.",
- "Vorbei": "Terminado",
  "Alle Karten gelernt, jetzt nur noch wiederholen": "Todas las tarjetas aprendidas, ahora solo repasar",
  "{n} neue Karte übrig": "Queda {n} tarjeta nueva",
  "{n} neue Karten übrig": "Quedan {n} tarjetas nuevas",
@@ -865,5 +864,12 @@
  "Meldung zurückgenommen": "Aviso retirado",
  "Gemeldet: {r}": "Marcada: {r}",
  "Was stimmt an der Karte nicht?": "¿Qué falla en esta tarjeta?",
- "Karte ist schlecht …": "Esta tarjeta es mala …"
+ "Karte ist schlecht …": "Esta tarjeta es mala …",
+ "Als schlecht gemeldet": "Marcadas como malas",
+ "Alle gemeldeten": "Todas las marcadas",
+ "Meldung erledigt": "Aviso resuelto",
+ "Nimmt die Meldung von den ausgewählten Karten": "Quita el aviso de las tarjetas seleccionadas",
+ "Stapel archivieren": "Archivar mazo",
+ "Viel Erfolg!": "¡Mucha suerte!",
+ "Der Stapel verschwindet aus „Heute“ und kommt ins Archiv, die Prüfung aus dieser Liste. Karten und Lernstand bleiben.": "El mazo pasa de «Hoy» al archivo y el examen sale de esta lista. Las tarjetas y el progreso se conservan."
 }

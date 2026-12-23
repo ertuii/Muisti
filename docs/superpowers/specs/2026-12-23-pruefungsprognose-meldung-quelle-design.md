@@ -34,6 +34,13 @@ Aussage: „Wenn du heute aufhörst, sitzen am Prüfungstag noch X % der gelernt
 
 Die Tags aus 2 und 3 zählen nirgends als Thema (Schwachstellen, Prognose).
 
+## 4. Nachträge (23.12.2026)
+
+- Browser: Filter „Als schlecht gemeldet“ (alle oder ein Grund) und „Meldung erledigt“ für die Auswahl.
+- MCP-Ablauf „Quellen nachtragen“: Karten ohne Quelle mit einem Skript abgleichen, Vorschläge zeigen, nach dem OK eintragen.
+- Nach dem Prüfungstag bietet die Prüfungsseite „Stapel archivieren“ an und nimmt die Prüfung aus der Liste; nicht, wenn
+  ein Unterstapel noch eine Prüfung vor sich hat.
+
 ## Verworfen
 
 - Prognose „wenn du im Plan bleibst“: setzt tägliches Lernen voraus, wirkt schnell zu optimistisch.
