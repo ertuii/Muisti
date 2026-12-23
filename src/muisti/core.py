@@ -1094,12 +1094,20 @@ class Core:
         return tag != cls._INBOX_TAG and not tag.lower().startswith((cls.SOURCE.lower(), cls.REPORT.lower()))
 
 
-    def _recall_on(self, deck_id: int, days: int) -> dict[int, tuple]:
+    def _home_decks(self, deck_id: int | None) -> str:
+        """Ids of a deck and its subdecks for "in (…)"; without a deck, all but the archive."""
+        decks = self._col.decks
+        if deck_id:
+            return ",".join(map(str, decks.deck_and_child_ids(deck_id)))
+        archived = {i for d in self._col.get_config(self._ARCHIVED, []) if decks.get(d, default=False) for i in decks.deck_and_child_ids(d)}
+        return ",".join(str(d.id) for d in decks.all_names_and_ids() if d.id not in archived)
+
+    def _recall_on(self, deck_id: int | None, days: int) -> dict[int, tuple]:
         """{card id: (chance to recall it in `days` days without studying until then, reviewable now, deck, tags)} for
         the learned, not suspended cards of a deck. Memory comes from the review log, so FSRS need not be on."""
         import time
 
-        ids = ",".join(map(str, self._col.decks.deck_and_child_ids(deck_id)))
+        ids = self._home_decks(deck_id)
         now, out = time.time(), {}
         # odid: a card gathered in a temporary deck still belongs to its own
         for cid, queue, did, tags, last in self._col.db.all(
@@ -1688,6 +1696,44 @@ class Core:
             "buttons": {k: v for k, v in g.get("buttons", {}).get(period, {}).items()},
             "retention": retention,
         }
+
+    @_locked
+    def insights(self, deck_id: int | None = None, days: int = 30) -> dict:
+        """What sits right now (all learned cards and per deck one level down, weakest first), retention per week, and
+        the cards that cost the most time in the last `days` days."""
+        db, cutoff = self._col.db, self._col.sched.day_cutoff
+        names = {d.id: d.name for d in self._col.decks.all_names_and_ids()}
+        cards = self._recall_on(deck_id, 0)
+        level = names[deck_id].count("::") + 2 if deck_id else 1
+        groups = {}
+        for recall, _, did, _ in cards.values():
+            groups.setdefault("::".join(names[did].split("::")[:level]), []).append(recall)
+        row = lambda xs: {"learned": len(xs), "known": round(sum(xs)), "pct": round(100 * sum(xs) / len(xs)) if xs else None}  # noqa: E731
+        decks = sorted(({"name": n, **row(xs)} for n, xs in groups.items()), key=lambda d: (d["pct"], d["name"]))
+
+        # 7-day blocks ending today; at least 12, fewer show no trend
+        n = max(12, days // 7)
+        log = ("from revlog r join cards c on c.id = r.cid where r.ease > 0 "
+               f"and (case when c.odid then c.odid else c.did end) in ({self._home_decks(deck_id)}) and r.id > ? ")
+        by_week = {ago: (ok, total) for ago, ok, total in db.all(
+            f"select (? - r.id/1000 - 1) / 604800 as ago, sum(r.ease > ?), count() {log} and r.type = 1 group by ago",
+            cutoff, self._fail_ease(), (cutoff - n * 604800) * 1000)}
+        weeks = [{"total": t, "pct": round(100 * ok / t) if t >= 10 else None}  # under 10 answers a percentage says nothing
+                 for ok, t in (by_week.get(i, (0, 0)) for i in range(n - 1, -1, -1))]
+
+        since = (cutoff - days * 86400) * 1000
+        spent = db.scalar(f"select sum(r.time) {log}", since) or 0
+        costly = []
+        for cid, ms, wrong, answers in db.all(
+                f"select c.id, sum(r.time) as ms, sum(r.ease <= ?) as wrong, count() {log} and c.queue != -1 "
+                "group by c.id having wrong >= 2 order by ms desc limit 10", self._fail_ease(), since):
+            card = self._col.get_card(cid)
+            note = card.note()
+            text = re.sub(r"\{\{c\d+::(.*?)(::.*?)?\}\}", r"\1", _strip(note.fields[note.note_type()["sortf"]]), flags=re.S)
+            costly.append({"card_id": cid, "note_id": note.id, "text": text[:200], "deck": names.get(card.odid or card.did, "?"),
+                           "secs": round(ms / 1000), "wrong": wrong, "answers": answers})
+        share = round(100 * sum(c["secs"] for c in costly) * 1000 / spent) if spent else 0
+        return {"now": row([c[0] for c in cards.values()]), "decks": decks, "weeks": weeks, "costly": costly, "costly_share": min(100, share)}
 
     # ---------- import / export ----------
 

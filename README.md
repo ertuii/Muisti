@@ -18,7 +18,7 @@ Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen �
 - **Hinzufügen / Browser:** Rich-Text-Felder, Lückentext, Bild-Verdeckung (Bereiche auf einem Bild aufziehen), Hinweis auf Dubletten, Suche mit Anki-Syntax, Filter nach Stapel und Status, Aussetzen, Markieren, Verschieben
 - **Stapel-Optionen:** alle Optionen von Anki – Voreinstellungen, Tageslimits (auch nur für diesen Stapel / nur heute), Lernschritte, Lästlinge, Anzeigereihenfolge, Zurückstellen, Audio, Timer, Automatisch weiter, Leichte Tage, SM-2-Faktoren, **FSRS** inkl. Optimierung
 - **Gefilterte Stapel:** Karten per Suche zum Pauken sammeln
-- **Statistik:** Wiederholungen, Prognose, Kartenzahlen, Intervalle, Tageszeit, Erinnerung, Antworttasten
+- **Statistik:** was gerade sitzt (gesamt und pro Stapel), Zeitfresser-Karten zum direkten Bearbeiten, Wiederholungen, Prognose, Kartenzahlen, Intervalle, Tageszeit, Erinnerung mit Verlauf pro Woche, Antworttasten
 - **Notiztypen:** Felder, Kartenvorlagen und CSS bearbeiten, mit Live-Vorschau
 - **Von Anki umziehen:** erkennt Anki-Profile auf dem Rechner und übernimmt sie mit Lernstand und Medien (ersetzen oder hinzufügen); Anki bleibt unverändert
 - **Einstellungen:** Sprache (Deutsch, English, Español), Ankis globale Einstellungen (Tageswechsel, Vorauslernen, Zeitlimit, Anzeige, Lastverteilung, Editor, Sicherungsintervalle), optionale AnkiWeb-Synchronisierung, automatische Sicherungen + Wiederherstellen, Export der ganzen Sammlung, Claude-Befehl zum Kopieren

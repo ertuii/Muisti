@@ -871,5 +871,18 @@
  "Nimmt die Meldung von den ausgewählten Karten": "Quita el aviso de las tarjetas seleccionadas",
  "Stapel archivieren": "Archivar mazo",
  "Viel Erfolg!": "¡Mucha suerte!",
- "Der Stapel verschwindet aus „Heute“ und kommt ins Archiv, die Prüfung aus dieser Liste. Karten und Lernstand bleiben.": "El mazo pasa de «Hoy» al archivo y el examen sale de esta lista. Las tarjetas y el progreso se conservan."
+ "Der Stapel verschwindet aus „Heute“ und kommt ins Archiv, die Prüfung aus dieser Liste. Karten und Lernstand bleiben.": "El mazo pasa de «Hoy» al archivo y el examen sale de esta lista. Las tarjetas y el progreso se conservan.",
+ "Was gerade sitzt": "Lo que sabes ahora mismo",
+ "Von {n} gelernten Karten weißt du jetzt etwa {k} ({p} %), geschätzt aus deinen bisherigen Antworten.": "De {n} tarjetas aprendidas, ahora mismo sabes unas {k} ({p} %), según una estimación basada en tus respuestas.",
+ "Schwächste Stapel zuerst, der Strich ist dein Durchschnitt.": "Primero los mazos más flojos; la línea marca tu media.",
+ "{k} von {n} Karten": "{k} de {n} tarjetas",
+ "Zeitfresser": "Devoradoras de tiempo",
+ "Karten, die du im gewählten Zeitraum mindestens zweimal falsch hattest, meiste Lernzeit zuerst. Zusammen {p} % deiner Lernzeit. Oft hilft es, sie umzuschreiben oder aufzuteilen.": "Tarjetas que fallaste al menos dos veces en el periodo elegido, primero las que más tiempo te costaron. En total, el {p} % de tu tiempo de estudio. Suele ayudar reescribirlas o dividirlas.",
+ "(ohne Text)": "(sin texto)",
+ "{n} s": "{n} s",
+ "Erinnerung pro Woche": "Retención por semana",
+ "{p} % richtig": "{p} % correctas",
+ "zu wenige Antworten": "muy pocas respuestas",
+ "{n} Wiederholungen": "{n} repasos",
+ "7 Tage bis {d}": "7 días hasta el {d}"
 }

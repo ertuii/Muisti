@@ -3,9 +3,12 @@
 </script>
 
 <script>
+  import { untrack } from 'svelte'
   import Meter from './Meter.svelte'
   import { api } from './api.js'
   import Bars from './Bars.svelte'
+  import Line from './Line.svelte'
+  import Editor from './Editor.svelte'
   import { lang, t, tmsg } from './i18n.js'
 
   let { flat, notify, weak = false, onPractice } = $props()
@@ -14,6 +17,8 @@
   let days = $state(30)
   let s = $state(null)
   let spots = $state(null) // weak spots by tag and deck
+  let ins = $state(null) // core.insights: what sits now, retention per week, costly cards; false = not available
+  let editing = $state(null) // card id of the costly card open in the editor
   let starting = $state(null) // the weak spot whose practice deck is being built (the worker can take a while)
 
   async function practice(w) {
@@ -64,9 +69,23 @@
       notify(String(e?.message ?? e), true)
     }
   }
+  async function loadInsights() {
+    const key = `${deckId}:${days}`
+    const current = () => key === `${deckId}:${days}`
+    ins = cache.get(`i${key}`) ?? null
+    try {
+      const fresh = await api.insights(deckId || null, days)
+      cache.set(`i${key}`, fresh)
+      if (current()) ins = fresh
+    } catch {
+      if (current()) ins ||= false // load() already reports a server that can't be reached
+    }
+  }
   $effect(() => {
     void [deckId, days]
+    editing = null
     load()
+    untrack(loadInsights)
   })
   $effect(() => {
     if (!weak) return
@@ -86,6 +105,7 @@
   const minuteRows = $derived(s?.minutes ? s.minutes.map((m) => ({ m })) : [])
   const minuteTotal = $derived(Math.round(sum(minuteRows.map((r) => r.m))))
   const minuteDays = $derived(minuteRows.filter((r) => r.m > 0).length)
+  const weekLabel = (i) => dayLabel((i + 1 - ins.weeks.length) * 7)
   const cardTotal = $derived(s ? sum(Object.values(s.card_counts)) : 0)
 </script>
 
@@ -114,6 +134,31 @@
       <div><dt class="num">{activeDays} / {days}</dt><dd>{t('Tage gelernt')}</dd></div>
     </dl>
 
+    {#if ins === null}
+      <section aria-hidden="true">
+        <span class="skel" style="width:140px;height:18px"></span>
+        <span class="skel" style="width:320px;max-width:100%;height:12px"></span>
+        <span class="skel" style="height:90px;max-width:900px;margin-top:8px"></span>
+      </section>
+    {:else if ins?.now.learned}
+      <section class="weak">
+        <h2>{t('Was gerade sitzt')}</h2>
+        <p class="muted">{t('Von {n} gelernten Karten weißt du jetzt etwa {k} ({p} %), geschätzt aus deinen bisherigen Antworten.', { n: ins.now.learned, k: ins.now.known, p: ins.now.pct })}{ins.decks.length > 1 ? ` ${t('Schwächste Stapel zuerst, der Strich ist dein Durchschnitt.')}` : ''}</p>
+        {#if ins.decks.length > 1}
+          <ul>
+            {#each ins.decks as d (d.name)}
+              <li class="know">
+                <span class="wname" title={d.name}>{d.name.split('::').at(-1)}</span>
+                <Meter value={d.pct} avg={ins.now.pct} />
+                <span class="num val">{d.pct} %</span>
+                <span class="num muted cnt">{t('{k} von {n} Karten', { k: d.known, n: d.learned })}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
+
     {#if weak && spots}
       <section class="weak">
         <h2>{t('Schwachstellen')}</h2>
@@ -133,6 +178,26 @@
         {:else}
           <p class="muted">{spots.reviews ? t('Keine Ausreißer: Kein Thema liegt unter deinem Durchschnitt, oder es hat weniger als 10 Wiederholungen.') : t('Noch keine Wiederholungen in diesem Zeitraum.')}</p>
         {/if}
+      </section>
+    {/if}
+
+    {#if ins?.costly.length}
+      <section class="weak">
+        <h2>{t('Zeitfresser')}</h2>
+        <p class="muted">{t('Karten, die du im gewählten Zeitraum mindestens zweimal falsch hattest, meiste Lernzeit zuerst. Zusammen {p} % deiner Lernzeit. Oft hilft es, sie umzuschreiben oder aufzuteilen.', { p: ins.costly_share })}</p>
+        <ul>
+          {#each ins.costly as c (c.card_id)}
+            {#if editing === c.card_id}
+              <li class="edit"><Editor noteId={c.note_id} {flat} {notify} onSaved={() => { editing = null; loadInsights() }} onCancel={() => (editing = null)} /></li>
+            {:else}
+              <li class="cost">
+                <span class="ctext"><span class="wname" title={c.text}>{c.text || t('(ohne Text)')}</span><span class="muted">{c.deck.split('::').at(-1)}</span></span>
+                <span class="num cfacts"><b>{c.secs < 60 ? t('{n} s', { n: c.secs }) : t('{n} min', { n: Math.round(c.secs / 60) })}</b><span class="muted">{t('{n} von {m} falsch', { n: c.wrong, m: c.answers })}</span></span>
+                <button class="ghost sm" onclick={() => (editing = c.card_id)}>{t('Bearbeiten')}</button>
+              </li>
+            {/if}
+          {/each}
+        </ul>
       </section>
     {/if}
 
@@ -194,6 +259,11 @@
       <section>
         <h2>{t('Erinnerung')}</h2>
         <p class="muted">{t('Anteil richtig beantworteter Wiederholungen (ohne Lernphase).')}</p>
+        {#if ins && ins.weeks.some((w) => w.pct != null)}
+          <Line values={ins.weeks.map((w) => w.pct)} labels={ins.weeks.map((_, i) => weekLabel(i))} tickEvery={ins.weeks.length > 12 ? 13 : 4}
+            title={t('Erinnerung pro Woche')}
+            tip={(i) => [ins.weeks[i].pct != null ? t('{p} % richtig', { p: ins.weeks[i].pct }) : t('zu wenige Antworten'), t('{n} Wiederholungen', { n: ins.weeks[i].total }), t('7 Tage bis {d}', { d: weekLabel(i) })]} />
+        {/if}
         <table class="small">
           <thead><tr><th>{t('Zeitraum')}</th><th>{t('Richtig')}</th><th>{t('Wiederholungen')}</th></tr></thead>
           <tbody>
@@ -256,6 +326,12 @@
   .kind { font-size: 11px; font-weight: 500; color: var(--ink-2); background: var(--paper-2); border-radius: 99px; padding: 1px 7px; margin-right: 8px; }
   .val { font-weight: 650; text-align: right; }
   .cnt { text-align: right; font-size: 13px; white-space: nowrap; }
+  .weak li.know { grid-template-columns: minmax(140px, 1.4fr) 2fr 52px 130px; }
+  .weak li.cost { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .weak li.edit { display: block; padding: 16px 0; }
+  .ctext, .cfacts { display: flex; flex-direction: column; min-width: 0; }
+  .cfacts { text-align: right; }
+  .ctext .muted, .cfacts .muted { font-size: 12px; }
   h2 { font-size: 16px; font-weight: 700; }
   section > p { font-size: 13px; margin-bottom: 10px; }
   .hbar { display: flex; height: 14px; gap: 2px; border-radius: 4px; overflow: hidden; margin-bottom: 8px; background: var(--paper-3); }
@@ -271,6 +347,9 @@
     dt { font-size: 20px; }
     .grid { gap: 32px; }
     .weak li { grid-template-columns: minmax(0, 1fr) 56px 40px auto; gap: 10px; }
+    .weak li.know { grid-template-columns: minmax(0, 1fr) 96px 48px; }
+    .ctext .wname { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+    .ctext .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .weak .cnt { display: none; }
     .kind { display: none; }
     table.small td, table.small th { padding: 7px 6px; }

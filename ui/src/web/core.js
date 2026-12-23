@@ -732,7 +732,7 @@ export async function plan_next() {
 // ---------- the worker: Anki's engine for the rarer actions ----------
 
 // these only read: the web has nothing new to pull afterwards
-const READS = new Set(['warm', 'statistics', 'weak_spots', 'difficult_cards', 'card_info', 'deck_options', 'notetype',
+const READS = new Set(['warm', 'statistics', 'insights', 'weak_spots', 'difficult_cards', 'card_info', 'deck_options', 'notetype',
   'preview_template', 'inspect_import', 'search', 'exam_forecast'])
 
 export async function worker(method, args = []) {

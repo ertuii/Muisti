@@ -175,6 +175,24 @@ assert next(x for x in core.exam_forecast() if x["deck_id"] == pr)["retention"] 
 core.suspend(pc[:6])
 assert next(x for x in core.exam_forecast() if x["deck_id"] == pr)["learned"] == 6
 core.suspend(pc[:6], False)
+# statistics: what sits now, retention per week, costly cards
+i = core.insights(pr, 30)
+assert i["now"]["learned"] == 12 and i["now"]["pct"] > f["retention"], i["now"]  # now, not on the exam day
+assert i["decks"][0]["name"] == "Prognose::Netze" and i["decks"][0]["pct"] < i["now"]["pct"], i["decks"]
+assert sum(d["learned"] for d in i["decks"]) == 12
+assert len(i["weeks"]) == 12 and i["weeks"][-1] == {"total": 6, "pct": None}, i["weeks"]  # too few answers for a percentage
+assert not i["costly"]  # nothing wrong there
+for k in range(6):
+    core._col.db.execute("insert into revlog values (?,?,-1,?,1,1,2500,30000,1)", now_ms - 5000000 + k, pc[12], 1 if k < 3 else 3)
+i = core.insights(pr, 30)
+assert i["weeks"][-1] == {"total": 12, "pct": 75}, i["weeks"][-1]
+assert [(c["card_id"], c["secs"], c["wrong"], c["answers"]) for c in i["costly"]] == [(pc[12], 181, 3, 7)], i["costly"]
+assert len(core.insights(None, 365)["weeks"]) == 52 and "Prognose" in [d["name"] for d in core.insights()["decks"]]
+core.set_archived(pr, True)
+assert "Prognose" not in [d["name"] for d in core.insights()["decks"]]  # the archive stays out
+assert core.insights(pr)["now"]["learned"] == 12  # unless asked for by name
+core.set_archived(pr, False)
+core._col.db.execute("delete from revlog where time = 30000")
 p = core.review_weak(pr, "deck", "Prognose::Netze")
 assert p["count"] == 6
 before = next(x for x in core.exam_forecast() if x["deck_id"] == pr)

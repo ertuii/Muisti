@@ -871,5 +871,18 @@
  "Nimmt die Meldung von den ausgewählten Karten": "Takes the report off the selected cards",
  "Stapel archivieren": "Archive deck",
  "Viel Erfolg!": "Good luck!",
- "Der Stapel verschwindet aus „Heute“ und kommt ins Archiv, die Prüfung aus dieser Liste. Karten und Lernstand bleiben.": "The deck leaves “Today” for the archive and the exam leaves this list. Cards and progress stay."
+ "Der Stapel verschwindet aus „Heute“ und kommt ins Archiv, die Prüfung aus dieser Liste. Karten und Lernstand bleiben.": "The deck leaves “Today” for the archive and the exam leaves this list. Cards and progress stay.",
+ "Was gerade sitzt": "What you know right now",
+ "Von {n} gelernten Karten weißt du jetzt etwa {k} ({p} %), geschätzt aus deinen bisherigen Antworten.": "Of {n} learned cards you know about {k} right now ({p} %), estimated from your answers so far.",
+ "Schwächste Stapel zuerst, der Strich ist dein Durchschnitt.": "Weakest decks first; the line marks your average.",
+ "{k} von {n} Karten": "{k} of {n} cards",
+ "Zeitfresser": "Time sinks",
+ "Karten, die du im gewählten Zeitraum mindestens zweimal falsch hattest, meiste Lernzeit zuerst. Zusammen {p} % deiner Lernzeit. Oft hilft es, sie umzuschreiben oder aufzuteilen.": "Cards you got wrong at least twice in the chosen period, most study time first. Together {p} % of your study time. Rewriting or splitting them often helps.",
+ "(ohne Text)": "(no text)",
+ "{n} s": "{n} s",
+ "Erinnerung pro Woche": "Retention per week",
+ "{p} % richtig": "{p} % correct",
+ "zu wenige Antworten": "too few answers",
+ "{n} Wiederholungen": "{n} reviews",
+ "7 Tage bis {d}": "7 days up to {d}"
 }
