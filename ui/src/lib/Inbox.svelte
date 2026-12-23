@@ -2,6 +2,7 @@
   import { api, hueFor } from './api.js'
   import Editor from './Editor.svelte'
   import { t } from './i18n.js'
+  import { sourceOf, withoutSource } from './tags.js'
 
   // Cards Claude created wait here (suspended) until they are accepted, edited or thrown away.
   let { flat, notify, refresh } = $props()
@@ -74,7 +75,8 @@
           <div class="meta">
             <span class="chip" style:background={hue(n.deck)}></span>{n.deck}
             <span class="muted">· {n.notetype}{n.cards > 1 ? ` · ${t('{n} Karten', { n: n.cards })}` : ''}</span>
-            {#each n.tags as tag}<span class="tag">{tag}</span>{/each}
+            {#each withoutSource(n.tags) as tag}<span class="tag">{tag}</span>{/each}
+            {#if sourceOf(n.tags)}<span class="muted">· {t('Quelle')}: {sourceOf(n.tags)}</span>{/if}
           </div>
           <div class="fields">
             {#each n.fields.filter(([, v]) => v) as [name, value], i}

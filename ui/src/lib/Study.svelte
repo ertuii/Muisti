@@ -1,10 +1,11 @@
 <script>
-  import { ArrowLeft, Pencil, Undo2, FastForward, EllipsisVertical, Flag, Timer } from '@lucide/svelte'
+  import { ArrowLeft, Pencil, Undo2, FastForward, EllipsisVertical, Flag, MessageSquareWarning, Timer } from '@lucide/svelte'
   import { api, FLAG_COLORS } from './api.js'
   import Editor from './Editor.svelte'
   import CardFrame from './CardFrame.svelte'
   import CardInfo from './CardInfo.svelte'
   import { t, tmsg } from './i18n.js'
+  import { REASONS, reasonOf, sourceOf, withReport } from './tags.js'
   import * as pomo from './pomodoro.js'
 
   // temporary: a pre-learn/practice deck, removed again when the session ends
@@ -22,6 +23,7 @@
   let editing = $state(false)
   let menu = $state(false) // the "more" menu (Anki's reviewer "More")
   let confirmReset = $state(false)
+  let reporting = $state(false) // the menu shows the reasons why a card is bad
   let dueDays = $state(null) // set due date: the typed days while the field is open
   let info = $state(null) // card info (core.card_info) in a sheet
   let prevId = null // the card before this one, for "previous card info"
@@ -98,7 +100,7 @@
   async function reload() {
     if (!card || editing || busy) return
     const fresh = await fetchCard()
-    if (fresh?.card_id === card.card_id && (fresh.question !== card.question || fresh.answer !== card.answer)) await show(fresh)
+    if (fresh?.card_id === card.card_id && (fresh.question !== card.question || fresh.answer !== card.answer || String(fresh.tags) !== String(card.tags))) await show(fresh)
   }
 
   async function show(fresh) {
@@ -192,7 +194,7 @@
 
   // the "more" menu, as in Anki's reviewer
   const act = (fn) => async (...args) => {
-    menu = confirmReset = false
+    menu = confirmReset = reporting = false
     dueDays = null
     try {
       await fn(...args)
@@ -204,6 +206,14 @@
     n = card.flag === n ? 0 : n // Anki: the same flag again removes it
     await api.flag([card.card_id], n)
     card.flag = n
+  })
+  // "this card is bad": a tag on the note, for Claude to work through later (MCP reported_notes)
+  const report = act(async (reason) => {
+    const { note_id } = card
+    const tags = withReport((await api.get_note(note_id)).tags, reason)
+    await api.update_note(note_id, null, tags)
+    if (card?.note_id === note_id) card.tags = tags
+    notify(reasonOf(tags) ? t('Karte gemeldet') : t('Meldung zurückgenommen'))
   })
   const forget = act(async () => {
     await api.forget_cards([card.card_id])
@@ -241,7 +251,8 @@
     if (editing) return
     if (pomoPhase === 'break') return e.key === 'Escape' && exit() // the break screen covers the card
     if (info) return e.key === 'Escape' && (info = null)
-    if (menu) return e.key === 'Escape' && (menu = false)
+    if (menu && reporting && /^[1-4]$/.test(e.key)) return e.preventDefault(), report(REASONS[e.key - 1].key)
+    if (menu) return e.key === 'Escape' && (menu = reporting = false)
     const mod = e.metaKey || e.ctrlKey
     if (card && mod && /^[0-7]$/.test(e.key)) return e.preventDefault(), setFlag(Number(e.key)) // Anki: Ctrl+1…7
     if (card && mod && e.altKey && e.code === 'KeyN') return e.preventDefault(), forget()
@@ -258,6 +269,7 @@
     if (e.key === 'o' || e.key === 'O') return options()
     if (e.key === 'i' || e.key === 'I') return showInfo(card.card_id)
     if (mod) return
+    if (e.key === 'x' || e.key === 'X') return clearTimeout(advanceTimer), (menu = reporting = true)
     if (!revealed && (e.key === ' ' || e.key === 'Enter')) return e.preventDefault(), reveal()
     if (revealed && (e.key === ' ' || e.key === 'Enter')) return e.preventDefault(), answer(3)
     if (revealed && ['1', '2', '3', '4'].includes(e.key)) answer(Number(e.key))
@@ -273,7 +285,7 @@
 </script>
 
 <!-- composedPath: the clicked item may already be gone from the DOM (e.g. "set due date" swaps itself for the field) -->
-<svelte:window onkeydown={onKey} onclick={(e) => !e.composedPath().some((el) => el instanceof Element && el.matches('.menu-wrap')) && (menu = confirmReset = false)} />
+<svelte:window onkeydown={onKey} onclick={(e) => !e.composedPath().some((el) => el instanceof Element && el.matches('.menu-wrap')) && (menu = confirmReset = reporting = false)} />
 
 <div class="study">
   <header>
@@ -299,17 +311,25 @@
           <button class="plain" class:active={autoAdvance} onclick={toggleAuto} title={t('Automatisch weiter (A)')}><FastForward size={17} /></button>
         {/if}
         {#if card.flag}<span class="flag" title={t(FLAG_COLORS[card.flag].label)}><Flag size={17} fill={FLAG_COLORS[card.flag].color} color={FLAG_COLORS[card.flag].color} /></span>{/if}
+        {#if reasonOf(card.tags)}<span class="flag reported" title={t('Gemeldet: {r}', { r: t(REASONS.find((r) => r.key === reasonOf(card.tags))?.label ?? reasonOf(card.tags)) })}><MessageSquareWarning size={17} /></span>{/if}
         <button class="plain" onclick={undo} title={t('Rückgängig (⌘Z)')}><Undo2 size={17} /></button>
         <button class="plain" onclick={() => (editing = true)} title={t('Bearbeiten (E)')}><Pencil size={17} /></button>
         <span class="menu-wrap">
-          <button class="plain" class:active={menu} onclick={() => ((menu = !menu), (confirmReset = false), (dueDays = null))} title={t('Mehr')} aria-haspopup="menu" aria-expanded={menu}><EllipsisVertical size={17} /></button>
+          <button class="plain" class:active={menu} onclick={() => ((menu = !menu), (confirmReset = reporting = false), (dueDays = null))} title={t('Mehr')} aria-haspopup="menu" aria-expanded={menu}><EllipsisVertical size={17} /></button>
           {#if menu}
             <div class="menu" role="menu">
+              {#if reporting}
+                <p class="ask">{t('Was stimmt an der Karte nicht?')}</p>
+                {#each REASONS as r, i}
+                  <button class="plain" class:chosen={reasonOf(card.tags) === r.key} onclick={() => report(r.key)}>{t(r.label)}<kbd>{i + 1}</kbd></button>
+                {/each}
+              {:else}
               <div class="flags" role="group" aria-label={t('Markierung setzen')}>
                 {#each FLAG_COLORS.slice(1) as f}
                   <button class="plain dot" class:on={card.flag === f.n} style:--c={f.color} onclick={() => setFlag(f.n)} title="{t(f.label)} (Ctrl+{f.n})" aria-label={t(f.label)}></button>
                 {/each}
               </div>
+              <button class="plain" onclick={() => (reporting = true)}>{t('Karte ist schlecht …')}<kbd>X</kbd></button>
               <button class="plain" onclick={act(bury)}>{t('Bis morgen zurückstellen')}<kbd>-</kbd></button>
               <button class="plain" class:del={confirmReset} onclick={() => (confirmReset ? forget() : (confirmReset = true))}>{confirmReset ? t('Wirklich zurücksetzen?') : t('Lernfortschritt zurücksetzen …')}<kbd>⌥⌘N</kbd></button>
               {#if dueDays === null}
@@ -326,6 +346,7 @@
               <button class="plain" onclick={options}>{t('Stapel-Optionen')}<kbd>O</kbd></button>
               <button class="plain" onclick={() => showInfo(card.card_id)}>{t('Kartenstatistik')}<kbd>I</kbd></button>
               <button class="plain" onclick={() => showInfo(prevId)} disabled={!prevId}>{t('Vorherige Kartenstatistik')}<kbd>⌥⌘I</kbd></button>
+              {/if}
             </div>
           {/if}
         </span>
@@ -370,6 +391,7 @@
       {#if !revealed}
         <button class="reveal" onclick={reveal}>{t('Antwort zeigen')} <kbd class="inv">{t('Leertaste')}</kbd></button>
       {:else}
+        {#if sourceOf(card.tags)}<p class="source" title={sourceOf(card.tags)}>{t('Quelle')}: {sourceOf(card.tags)}</p>{/if}
         <div class="answers">
           {#each BUTTONS as b, i}
             <button class="ans {b.cls}" onclick={() => answer(b.ease)}>
@@ -437,7 +459,7 @@
     width: min(860px, 100%); border-radius: 14px 14px 0 0;
     box-shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 40px rgb(0 0 0 / 0.08);
   }
-  footer { display: flex; justify-content: center; padding: 20px 32px 28px; border-top: 1px solid var(--rule); }
+  footer { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 32px 28px; border-top: 1px solid var(--rule); }
   .reveal { height: 46px; padding: 0 28px; font-size: 15px; }
   kbd.inv { color: var(--paper); border-color: color-mix(in srgb, var(--paper) 40%, transparent); }
   .answers { display: grid; grid-template-columns: repeat(4, minmax(120px, 160px)); gap: 10px; }
@@ -471,6 +493,10 @@
   }
   .menu > button { color: var(--ink); justify-content: space-between; gap: 16px; padding: 8px 10px; font-weight: 500; }
   .menu > button:disabled { opacity: 0.4; }
+  .menu .chosen { background: var(--paper-3); }
+  .ask { margin: 0; padding: 8px 10px 6px; font-size: 13px; color: var(--ink-2); }
+  .reported { color: var(--ink-2); }
+  .source { margin: 0; max-width: min(860px, 100%); font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .menu .del { color: var(--m-red); }
   .menu hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 0; }
   .flags { display: flex; justify-content: space-between; padding: 6px 8px 8px; }

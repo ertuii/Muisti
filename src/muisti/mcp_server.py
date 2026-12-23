@@ -2,6 +2,7 @@
 or opens the collection itself for the duration of one call when the app is closed."""
 
 import base64
+import re
 import json
 import threading
 import urllib.request
@@ -65,11 +66,18 @@ def list_note_types() -> list[dict]:
     return call("note_types")
 
 
+def source_tag(source: str | None) -> list[str]:
+    """As withSource in ui/src/lib/tags.js."""
+    s = "_".join(re.sub(":{2,}", ":", source or "").split())
+    return [f"Quelle::{s}"] if s else []
+
+
 @mcp.tool()
 def add_notes(notes: list[dict]) -> list:
     """Add notes in bulk. Each note: {"deck": "Deck::Name", "notetype": "Basic", "fields": {"Front": "...", "Back": "..."}, "tags": ["a"]}.
     Fields may contain HTML. For cloze use notetype "Cloze" with {"Text": "{{c1::Berlin}} ist die Hauptstadt"}.
     Images/audio: a stored media file appears in a field as <img src="NAME"> or [sound:NAME].
+    "source" (optional): where the content comes from, e.g. "Skript DB2, S. 42"; shown below the answer while studying.
     A note whose first field already exists in a note of the same type is rejected as a duplicate (the error names
     that note); "allow_duplicate": true skips this check.
     Unless the user turned it off, new notes wait in the app's inbox ("Eingang") until the user accepts them.
@@ -78,7 +86,7 @@ def add_notes(notes: list[dict]) -> list:
     for n in notes:
         try:
             results.append(call("add_note", notetype=n.get("notetype", "Basic"), deck=n["deck"], fields=n["fields"],
-                                tags=n.get("tags", []), inbox=True, allow_duplicate=bool(n.get("allow_duplicate"))))
+                                tags=n.get("tags", []) + source_tag(n.get("source")), inbox=True, allow_duplicate=bool(n.get("allow_duplicate"))))
         except Exception as e:
             results.append(f"error: {e}")
     return results
@@ -123,6 +131,19 @@ def difficult_cards(deck: str | None = None, limit: int = 20) -> list[dict]:
 
 
 @mcp.tool()
+def reported_notes(deck: str | None = None) -> list[dict]:
+    """Notes the user marked as bad while studying, with all fields and the reason: unklar (unclear question), zu_viel
+    (too much on one card), falsch (wrong content), doppelt (duplicate). Call resolve_reports once a note is fixed."""
+    return call("reported_notes", deck=deck)
+
+
+@mcp.tool()
+def resolve_reports(note_ids: list[int]) -> int:
+    """Take the report off notes that are fixed (or fine as they are). Returns how many had one."""
+    return call("resolve_reports", note_ids=note_ids)
+
+
+@mcp.tool()
 def weak_spots(days: int = 90) -> dict:
     """Retention per tag and per deck over the last days, weakest first (only groups with 10+ reviews)."""
     return call("weak_spots", days=days)
@@ -149,7 +170,7 @@ def get_note(note_id: int) -> dict:
 
 @mcp.tool()
 def update_note(note_id: int, fields: dict | None = None, tags: list[str] | None = None, deck: str | None = None) -> None:
-    """Change some fields, replace the tag list, and/or move the note's cards to another deck."""
+    """Change some fields, replace the tag list (keep its "Quelle::…" tag, the note's source), and/or move the note's cards to another deck."""
     return call("update_note", note_id=note_id, fields=fields, tags=tags, deck=deck)
 
 
@@ -235,7 +256,9 @@ So gehst du vor:
    Lückentext (Notiztyp "Cloze"), Zusammenhänge und "Warum"-Fragen als Basic. Keine Aufzählungen auf der Rückseite;
    lieber mehrere Karten. Fachbegriffe in beide Richtungen nur, wenn das sinnvoll ist.
 4. Vergib Tags nach Thema bzw. Kapitel (ohne Leerzeichen, z. B. Kapitel_3).
-5. Lege alles in einem add_notes-Aufruf an. Die Karten landen im Eingang der App; sag dem Nutzer, dass er sie
+5. Gib bei jeder Karte "source" an, so genau wie möglich (z. B. "Skript DB2, S. 42"). Kennst du die Stelle nicht,
+   nenn nur das Dokument; erfinde keine Seitenzahl.
+6. Lege alles in einem add_notes-Aufruf an. Die Karten landen im Eingang der App; sag dem Nutzer, dass er sie
    dort prüft und übernimmt. Fasse kurz zusammen, wie viele Karten zu welchen Themen entstanden sind."""
 
 
@@ -252,6 +275,22 @@ def schwierige_karten_verbessern(deck: str = "") -> str:
    ergänzen. Zeig mir alt und neu nebeneinander, gruppiert nach Grund.
 4. Ändere erst nach meinem OK: bestehende Karten mit update_note (der Lernstand bleibt erhalten), zusätzliche
    Karten beim Aufteilen mit add_notes."""
+
+
+@mcp.prompt(title="Gemeldete Karten verbessern")
+def gemeldete_karten_verbessern(deck: str = "") -> str:
+    """Fix the cards the user marked as bad while studying."""
+    scope = f'im Stapel "{deck}"' if deck else "in allen Stapeln"
+    return f"""Hilf mir mit den Karten, die ich beim Lernen {scope} als schlecht gemeldet habe.
+
+1. Hol sie mit reported_notes{f'(deck="{deck}")' if deck else ''}. Der Grund steht dabei: unklar, zu_viel, falsch oder doppelt.
+2. Schlag je nach Grund etwas vor: unklar = präziser fragen; zu_viel = in mehrere Karten aufteilen; falsch = Inhalt
+   prüfen (am besten an der Quelle der Karte) und berichtigen, und sag, wenn du dir nicht sicher bist; doppelt = die
+   andere Karte mit search_cards suchen und vorschlagen, welche bleibt.
+3. Zeig mir alt und neu nebeneinander, gruppiert nach Grund.
+4. Ändere erst nach meinem OK: bestehende Karten mit update_note (der Lernstand bleibt erhalten), zusätzliche mit
+   add_notes. Lösche nichts ohne mein ausdrückliches OK.
+5. Nimm danach die Meldung mit resolve_reports von den erledigten Karten."""
 
 
 def run():

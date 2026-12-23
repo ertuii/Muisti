@@ -772,6 +772,7 @@ class Core:
             "counts": {"new": queued.new_count, "learn": queued.learning_count, "review": queued.review_count},
             "queue": qc.queue,  # 0 new, 1 learning, 2 review
             "flag": card.user_flag(),
+            "tags": card.note().tags,  # source and report (ui/src/lib/tags.js)
             "home_deck_id": card.odid or card.did,  # whose options apply (a filtered deck's cards keep their home preset)
             "study": study,
         }
@@ -1079,7 +1080,13 @@ class Core:
         self.save_deck_options(deck_id, {**self.deck_options(deck_id), "new_per_day": plan["per_day"]})
         return plan["per_day"]
 
-    _NO_TOPIC = ("Claude-Eingang", "leech")  # tags that say something about a card's state, not its subject
+    SOURCE, REPORT = "Quelle::", "Meldung::"  # tags: where a note comes from, what is wrong with it (ui/src/lib/tags.js)
+
+    @classmethod
+    def _is_topic(cls, tag: str) -> bool:
+        """Not the tags that say something about a note itself instead of its subject."""
+        return tag != cls._INBOX_TAG and not tag.lower().startswith((cls.SOURCE.lower(), cls.REPORT.lower()))
+
 
     def _recall_on(self, deck_id: int, days: int) -> dict[int, tuple]:
         """{card id: (chance to recall it in `days` days without studying until then, reviewable now, deck, tags)} for
@@ -1109,7 +1116,7 @@ class Core:
         for cid, (_, _, did, tags) in cards.items():
             parts = names[did][len(top):].split("::")[1:]
             keys = [("deck", "::".join([top, *parts[:i + 1]])) for i in range(len(parts))]
-            for k in keys + [("tag", t) for t in tags.split() if t not in self._NO_TOPIC]:
+            for k in keys + [("tag", t) for t in tags.split() if self._is_topic(t) and t != "leech"]:
                 groups.setdefault(k, []).append(cid)
         return groups
 
@@ -1181,7 +1188,7 @@ class Core:
         groups = {}
         for tags, did, ok, rid in rows:
             name = names.get(did, "?")
-            keys = [("tag", t) for t in tags.split() if t != self._INBOX_TAG]
+            keys = [("tag", t) for t in tags.split() if self._is_topic(t)]
             keys += [("deck", "::".join(name.split("::")[:i + 1])) for i in range(name.count("::") + 1)]
             for k in keys:
                 g = groups.setdefault(k, [0, set()])
@@ -1271,6 +1278,32 @@ class Core:
                 "lapses": card.lapses, "reviews": card.reps, "interval_days": card.ivl,
             })
         return out
+
+    @_locked
+    def reported_notes(self, deck: str | None = None) -> list[dict]:
+        """Notes the user marked as bad while studying, with the reason and all fields."""
+        out = []
+        for nid in self._col.find_notes(f'"tag:{self.REPORT}*"' + (f' "deck:{_esc_search(deck)}"' if deck else "")):
+            note = self._col.get_note(nid)
+            tag = lambda prefix: next((t[len(prefix):] for t in note.tags if t.lower().startswith(prefix.lower())), "")  # noqa: E731, B023
+            card = note.cards()[0]
+            out.append({"note_id": nid, "reason": tag(self.REPORT), "source": tag(self.SOURCE).replace("_", " "),
+                        "notetype": note.note_type()["name"], "deck": self._col.decks.name(card.odid or card.did),
+                        "fields": dict(note.items()), "tags": note.tags})
+        return out
+
+    @_locked
+    def resolve_reports(self, note_ids: list[int]) -> int:
+        """Take the report off notes; the other tags stay."""
+        n = 0
+        for nid in note_ids:
+            note = self._col.get_note(nid)
+            keep = [t for t in note.tags if not t.lower().startswith(self.REPORT.lower())]
+            if len(keep) < len(note.tags):
+                note.tags = keep
+                self._col.update_note(note)
+                n += 1
+        return n
 
     # ---------- notes ----------
 

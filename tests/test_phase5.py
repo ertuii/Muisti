@@ -187,6 +187,17 @@ core.set_exam(pr, (datetime.date.today() - datetime.timedelta(days=1)).isoformat
 assert not [x for x in core.exam_forecast() if x["deck_id"] == pr]  # over
 core.set_exam(pr, None)
 
+# 5c. reported cards and sources: tags, never topics
+from muisti import mcp_server  # noqa: E402
+assert mcp_server.source_tag("  Skript DB2,  S. 42 ") == ["Quelle::Skript_DB2,_S._42"] and mcp_server.source_tag(None) == []
+nid = core.add_note("Basic", "Bio", ["Schlechte Karte", "A"], ["zelle", "Meldung::unklar", *mcp_server.source_tag("Skript S. 1")])
+r = core.reported_notes()
+assert [(x["note_id"], x["reason"], x["source"]) for x in r] == [(nid, "unklar", "Skript S. 1")], r
+assert core.reported_notes("Andere") == []
+assert not core._is_topic("Quelle::x") and not core._is_topic("Meldung::unklar") and core._is_topic("zelle")
+assert core.resolve_reports([nid]) == 1 and core.reported_notes() == [] and core.resolve_reports([nid]) == 0
+assert sorted(core.get_note(nid)["tags"]) == ["Quelle::Skript_S._1", "zelle"]
+
 core.set_exam(bio, None)
 assert core.exam_plan() == []
 core._close()

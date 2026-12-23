@@ -854,5 +854,16 @@
  "von {n} gelernten": "de {n} aprendidas",
  "Die schwächsten Karten dieses Themas jetzt wiederholen": "Repasar ahora las tarjetas más débiles de este tema",
  "Die Prozentzahl gilt, wenn du ab heute nichts mehr wiederholst. Sie steigt mit jeder Wiederholung. Neue Karten zählen erst, wenn du sie gelernt hast. Darunter stehen die schwächsten Themen; der Strich ist der Schnitt der Prüfung.": "El porcentaje vale si dejas de repasar hoy. Sube con cada repaso. Las tarjetas nuevas cuentan cuando las hayas aprendido. Debajo están los temas más débiles; la línea marca la media del examen.",
- "Hier gibt es gerade nichts zu wiederholen.": "Ahora mismo no hay nada que repasar aquí."
+ "Hier gibt es gerade nichts zu wiederholen.": "Ahora mismo no hay nada que repasar aquí.",
+ "Unklar gefragt": "Pregunta poco clara",
+ "Zu viel auf einmal": "Demasiado a la vez",
+ "Inhalt falsch": "Contenido incorrecto",
+ "Gibt es doppelt": "Está duplicada",
+ "Quelle": "Fuente",
+ "z. B. Skript, S. 42": "p. ej. apuntes, pág. 42",
+ "Karte gemeldet": "Tarjeta marcada como mala",
+ "Meldung zurückgenommen": "Aviso retirado",
+ "Gemeldet: {r}": "Marcada: {r}",
+ "Was stimmt an der Karte nicht?": "¿Qué falla en esta tarjeta?",
+ "Karte ist schlecht …": "Esta tarjeta es mala …"
 }

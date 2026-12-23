@@ -40,7 +40,7 @@ ALLOWED = {
 MCP_ALLOWED = {
     "decks", "create_deck", "rename_deck", "note_types", "add_note", "add_media", "inbox", "difficult_cards",
     "weak_spots", "exam_plan", "search", "get_note", "update_note", "delete_notes", "suspend", "flag", "forget_cards",
-    "card_info", "stats", "statistics", "create_filtered_deck",
+    "card_info", "stats", "statistics", "create_filtered_deck", "reported_notes", "resolve_reports",
 }
 STORAGE = "storage:"  # path arguments that name a file in the user's storage folder (uploads, exports)
 MAX_CACHED = int(os.environ.get("MUISTI_MAX_CACHED", 20))  # ponytail: collections kept warm, oldest dropped first

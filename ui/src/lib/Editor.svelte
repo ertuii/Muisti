@@ -5,6 +5,7 @@
   import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, RemoveFormatting } from '@lucide/svelte'
   import { BLOCKS, closedInline, looksLikeMarkdown, toHtml } from './markdown.js'
   import { t } from './i18n.js'
+  import { sourceOf, withSource, withoutSource } from './tags.js'
 
   // Note HTML (imported decks, cards from Claude) runs in the app window here, unlike CardFrame's sandbox:
   // everything that reaches a field is sanitized, or it could call window.pywebview.api.
@@ -20,6 +21,7 @@
   let stored = {} // edit mode: field values as saved, and as shown after sanitizing
   let shown = {}
   let tags = $state('')
+  let source = $state('') // kept in a tag, shown as its own field
   let saving = $state(false)
   let editors = $state([])
 
@@ -48,7 +50,8 @@
       stored = n.fields
       shown = Object.fromEntries(Object.entries(n.fields).map(([k, v]) => [k, clean(v)]))
       fields = { ...shown }
-      tags = n.tags.join(' ')
+      tags = withoutSource(n.tags).join(' ')
+      source = sourceOf(n.tags)
     } else {
       typeId = types.some((t) => t.id === recall('ba.type')) ? recall('ba.type') : (types.find((t) => t.basic) ?? types[0])?.id
       deckId = flat.some((d) => d.id === recall('ba.deck')) ? recall('ba.deck') : flat[0]?.id
@@ -63,7 +66,7 @@
 
   async function save() {
     if (saving) return
-    const tagList = tags.split(/\s+/).filter(Boolean)
+    const tagList = withSource(tags.split(/\s+/).filter(Boolean), source)
     if (type?.io && !fields[names[1]]) return notify(t('Füge zuerst ein Bild ein.'), true)
     if (type?.io && !fields[names[0]]) return notify(t('Zieh auf dem Bild mindestens einen Bereich auf.'), true)
     saving = true
@@ -246,6 +249,11 @@
   <label class="field">
     <span class="fname">{t('Tags')}</span>
     <input bind:value={tags} placeholder={t('durch Leerzeichen getrennt')} onkeydown={onKey} />
+  </label>
+
+  <label class="field">
+    <span class="fname">{t('Quelle')}</span>
+    <input bind:value={source} placeholder={t('z. B. Skript, S. 42')} onkeydown={onKey} />
   </label>
 
   <div class="bar">

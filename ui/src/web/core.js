@@ -241,7 +241,7 @@ export async function next_card(deck_id) {
     card_id: card.id, note_id: card.nid, ord: card.ord,
     question: await withUrls(question), answer: await withUrls(answer), type_answer: !!typed, css: r.css,
     buttons: results.map((x) => (x.end ? tr('(Ende)') : label(x.secs, x.learning, (s, { n }) => tr(s, { n: n.toLocaleString(lang) })))),
-    counts: q.counts, queue: card.queue === 3 || card.queue === 4 ? 1 : card.queue, flag: card.flags & 7, home_deck_id: card.odid || card.did, study: opts,
+    counts: q.counts, queue: card.queue === 3 || card.queue === 4 ? 1 : card.queue, flag: card.flags & 7, tags: tagsOf(note), home_deck_id: card.odid || card.did, study: opts,
   }
 }
 

@@ -854,5 +854,16 @@
  "von {n} gelernten": "of {n} learned",
  "Die schwächsten Karten dieses Themas jetzt wiederholen": "Review the weakest cards of this topic now",
  "Die Prozentzahl gilt, wenn du ab heute nichts mehr wiederholst. Sie steigt mit jeder Wiederholung. Neue Karten zählen erst, wenn du sie gelernt hast. Darunter stehen die schwächsten Themen; der Strich ist der Schnitt der Prüfung.": "The percentage applies if you stop reviewing today. It rises with every review. New cards count once you have learned them. Below are the weakest topics; the line marks the exam’s average.",
- "Hier gibt es gerade nichts zu wiederholen.": "There is nothing to review here right now."
+ "Hier gibt es gerade nichts zu wiederholen.": "There is nothing to review here right now.",
+ "Unklar gefragt": "Unclear question",
+ "Zu viel auf einmal": "Too much at once",
+ "Inhalt falsch": "Wrong content",
+ "Gibt es doppelt": "Duplicate",
+ "Quelle": "Source",
+ "z. B. Skript, S. 42": "e.g. lecture notes, p. 42",
+ "Karte gemeldet": "Card reported",
+ "Meldung zurückgenommen": "Report withdrawn",
+ "Gemeldet: {r}": "Reported: {r}",
+ "Was stimmt an der Karte nicht?": "What is wrong with this card?",
+ "Karte ist schlecht …": "This card is bad …"
 }

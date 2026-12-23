@@ -13,6 +13,8 @@ Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen �
 
 - **Heute:** fällige Karten, Semesterstreifen (Lernverlauf + Prognose; Klick auf einen künftigen Tag lernt dessen Karten vor), Stapel mit Unterstapeln
 - **Lernen:** Tastatur (Leertaste, 1–4), Bearbeiten, Rückgängig, Zurückstellen, Audio, Vorlesen (`{{tts de_DE:Feld}}`), Formeln (`\(…\)`, `\[…\]` mit KaTeX), Antwort eintippen (`{{type:Feld}}`)
+- **Karte ist schlecht:** beim Lernen mit `X` und einem Grund melden (Tag `Meldung::…`), Claude arbeitet die Liste später ab
+- **Quelle:** woher eine Karte kommt („Skript, S. 42“, Tag `Quelle::…`), steht beim Lernen unter der Antwort; Claude trägt sie beim Erstellen ein
 - **Hinzufügen / Browser:** Rich-Text-Felder, Lückentext, Bild-Verdeckung (Bereiche auf einem Bild aufziehen), Hinweis auf Dubletten, Suche mit Anki-Syntax, Filter nach Stapel und Status, Aussetzen, Markieren, Verschieben
 - **Stapel-Optionen:** alle Optionen von Anki – Voreinstellungen, Tageslimits (auch nur für diesen Stapel / nur heute), Lernschritte, Lästlinge, Anzeigereihenfolge, Zurückstellen, Audio, Timer, Automatisch weiter, Leichte Tage, SM-2-Faktoren, **FSRS** inkl. Optimierung
 - **Gefilterte Stapel:** Karten per Suche zum Pauken sammeln
@@ -93,9 +95,9 @@ In der App: **Einstellungen → Claude verbinden → Verbinden** (für Claude De
 
 Läuft die App, schreibt Claude direkt in die offene Sammlung (neue Karten erscheinen sofort im Eingang). Ist sie geschlossen, öffnet der MCP-Server die Sammlung selbst.
 
-Tools: `list_decks`, `create_deck`, `rename_deck`, `list_note_types`, `add_notes` (lehnt Dubletten ab), `add_media`, `current_card`, `search_cards`, `get_note`, `update_note`, `delete_notes`, `suspend_cards`, `flag_cards`, `card_info`, `collection_stats`, `review_statistics`, `create_filtered_deck`, `import_file`, `export_deck`, `list_inbox`, `difficult_cards`, `weak_spots`, `exam_plan`.
+Tools: `list_decks`, `create_deck`, `rename_deck`, `list_note_types`, `add_notes` (lehnt Dubletten ab), `add_media`, `current_card`, `search_cards`, `get_note`, `update_note`, `delete_notes`, `suspend_cards`, `flag_cards`, `card_info`, `collection_stats`, `review_statistics`, `create_filtered_deck`, `import_file`, `export_deck`, `list_inbox`, `difficult_cards`, `reported_notes`, `resolve_reports`, `weak_spots`, `exam_plan`.
 
-Fertige Abläufe (MCP-Prompts): **Karten aus Material erstellen** (Skript, PDF oder Text → Karten, ohne Dubletten) und **Schwierige Karten verbessern** (oft vergessene Karten analysieren und nach deinem OK umformulieren).
+Fertige Abläufe (MCP-Prompts): **Karten aus Material erstellen** (Skript, PDF oder Text → Karten, ohne Dubletten) und **Schwierige Karten verbessern** (oft vergessene Karten analysieren und nach deinem OK umformulieren) und **Gemeldete Karten verbessern** (Karten, die du beim Lernen mit `X` gemeldet hast).
 
 Für andere MCP-Clients steht der Startbefehl unter *Einstellungen → Claude verbinden → Andere MCP-Clients*.
 
@@ -141,7 +143,7 @@ Fremde Apps (z. B. eine Gamification-App) lesen den Lernstand eines Nutzers, nac
 Unter Windows `Strg` statt `⌘`.
 
 - **Heute:** `Leertaste` lernen, `A` hinzufügen
-- **Lernen:** `Leertaste`/`↵` aufdecken, danach Gut · `1–4` bewerten · `E` bearbeiten · `-` zurückstellen · `@` Karte aussetzen · `!` Notiz aussetzen · `A` automatisch weiter · `⌘Z` rückgängig · `Esc` zurück
+- **Lernen:** `Leertaste`/`↵` aufdecken, danach Gut · `1–4` bewerten · `E` bearbeiten · `X` Karte ist schlecht · `-` zurückstellen · `@` Karte aussetzen · `!` Notiz aussetzen · `A` automatisch weiter · `⌘Z` rückgängig · `Esc` zurück
 - **Editor:** `⌘↵` speichern · `⌘⇧C` Lückentext · `⌘V` Bild einfügen · `Esc` abbrechen
 - **Bild-Verdeckung:** Bereich auswählen, `⌫` löscht ihn
 - **Browser:** `⌘A` alle auswählen · `⌘`+Klick mehrere auswählen
