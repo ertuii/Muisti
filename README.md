@@ -26,7 +26,7 @@ Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen �
 
 **Zusatzfunktionen** (gibt es in Anki nicht, einzeln einschaltbar unter *Einstellungen → Zusatzfunktionen*):
 
-- **Prüfungstermine:** eigene Seite *Prüfungen*, Klausurdatum pro Stapel; die App rechnet aus, wie viele neue Karten pro Tag nötig sind (die letzten Tage bleiben fürs Wiederholen) und markiert die Prüfung im Zeitstrahl
+- **Prüfungstermine:** eigene Seite *Prüfungen*, Klausurdatum pro Stapel; die App rechnet aus, wie viele neue Karten pro Tag nötig sind (die letzten Tage bleiben fürs Wiederholen) und markiert die Prüfung im Zeitstrahl. Dazu eine Prognose: wie viel Prozent der gelernten Karten am Prüfungstag noch sitzen, wenn du heute aufhörst, und die schwächsten Themen zum Wiederholen
 - **Lernplan:** Dauer wählen und über alle Stapel lernen, nahe Prüfungen zuerst
 - **Schwachstellen:** Themen und Stapel unter deinem Durchschnitt in der Statistik, mit „Üben“ für die vergessenen Karten
 - **Lern-Erinnerung:** jeden Tag zur gewählten Uhrzeit eine Mitteilung „12 Karten fällig“, dazu die Zahl als rotes Abzeichen am App-Symbol. Desktop: ein kleiner Hintergrund-Auftrag (macOS LaunchAgent `app.muisti.reminder`, Windows-Aufgabe „Muisti Erinnerung“) startet `Muisti --remind` und erinnert auch bei geschlossener App; das Abzeichen steht am Mac (ab macOS 14, Muisti im Dock angeheftet) auch bei geschlossener App und wird alle 30 Minuten aufgefrischt (LaunchAgent `app.muisti.badge`, `Muisti --badge`), unter Windows an der Taskleiste, solange Muisti läuft. Web: Web Push vom Server (`web-api/reminders.py`), auch bei geschlossener App; auf iPhone/iPad nur als Home-Bildschirm-App (iOS 16.4+)

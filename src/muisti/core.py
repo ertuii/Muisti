@@ -1079,6 +1079,78 @@ class Core:
         self.save_deck_options(deck_id, {**self.deck_options(deck_id), "new_per_day": plan["per_day"]})
         return plan["per_day"]
 
+    _NO_TOPIC = ("Claude-Eingang", "leech")  # tags that say something about a card's state, not its subject
+
+    def _recall_on(self, deck_id: int, days: int) -> dict[int, tuple]:
+        """{card id: (chance to recall it in `days` days without studying until then, reviewable now, deck, tags)} for
+        the learned, not suspended cards of a deck. Memory comes from the review log, so FSRS need not be on."""
+        import time
+
+        ids = ",".join(map(str, self._col.decks.deck_and_child_ids(deck_id)))
+        now, out = time.time(), {}
+        # odid: a card gathered in a temporary deck still belongs to its own
+        for cid, queue, did, tags, last in self._col.db.all(
+            "select c.id, c.queue, (case when c.odid then c.odid else c.did end) as home, n.tags, "
+            "(select max(id) from revlog where cid = c.id and ease > 0) as last "
+            f"from cards c join notes n on n.id = c.nid where c.type > 0 and c.queue != -1 and home in ({ids}) and last"):
+            m = self._col._backend.compute_memory_state(cid)
+            if not m.HasField("state"):
+                continue
+            # FSRS forgetting curve: 90 % when the time gone by equals the stability
+            factor = 0.9 ** (-1 / m.decay) - 1
+            gone = max(0, now - last / 1000) / 86400 + days
+            out[cid] = ((1 + factor * gone / max(m.state.stability, 0.01)) ** -m.decay, queue == 2, did, tags)
+        return out
+
+    def _topics(self, deck_id: int, cards: dict[int, tuple]) -> dict[tuple, list[int]]:
+        """Cards by tag and by subdeck of the exam's deck: {(kind, name): card ids}."""
+        top, groups = self._col.decks.name(deck_id), {}
+        names = {d.id: d.name for d in self._col.decks.all_names_and_ids()}
+        for cid, (_, _, did, tags) in cards.items():
+            parts = names[did][len(top):].split("::")[1:]
+            keys = [("deck", "::".join([top, *parts[:i + 1]])) for i in range(len(parts))]
+            for k in keys + [("tag", t) for t in tags.split() if t not in self._NO_TOPIC]:
+                groups.setdefault(k, []).append(cid)
+        return groups
+
+    @_locked
+    def exam_forecast(self) -> list[dict]:
+        """Per coming exam: percent of the learned cards still remembered that day if studying stopped today, and the
+        up to two weakest topics (5+ learned cards, 5+ points below the exam's average)."""
+        out = []
+        for p in self.exam_plan():
+            cards = self._recall_on(p["deck_id"], p["days"]) if p["days"] > 0 else {}
+            if not cards:
+                continue
+            mean = lambda ids: 100 * sum(cards[i][0] for i in ids) / len(ids)  # noqa: E731
+            overall, weak, taken = mean(cards), [], []
+            topics = sorted(self._topics(p["deck_id"], cards).items(), key=lambda kv: (mean(kv[1]), kv[0]))
+            for (kind, name), ids in topics:
+                mine = set(ids)
+                if len(ids) < 5 or mean(ids) > overall - 5 or any(mine <= t or mine >= t for t in taken):
+                    continue  # too few to tell, hardly below average, or a deck around/inside one already listed
+                taken.append(mine)
+                weak.append({"kind": kind, "name": name, "retention": round(mean(ids)),
+                             "cards": min(self._WEAK_MAX, sum(cards[i][1] for i in ids))})
+            out.append({"deck_id": p["deck_id"], "learned": len(cards), "retention": round(overall), "weak": weak[:2]})
+        return out
+
+    _WEAK_MAX = 30  # cards per round of "review the weakest"
+
+    @_locked
+    def review_weak(self, deck_id: int, kind: str, name: str) -> dict:
+        """The cards of an exam's topic most likely forgotten by then, in a temporary deck. Unlike practice() the answers
+        count (as in prelearn), otherwise the forecast would not move."""
+        days = next((p["days"] for p in self.exam_plan() if p["deck_id"] == deck_id), 0)
+        cards = self._recall_on(deck_id, max(0, days))
+        ids = [i for i in self._topics(deck_id, cards).get((kind, name), []) if cards[i][1]]
+        ids = sorted(ids, key=lambda i: cards[i][0])[:self._WEAK_MAX]
+        title = f"{self._PRELEARN}: {name.split('::')[-1]}"
+        did = self._temp_deck(title, "cid:" + ",".join(map(str, ids))) if ids else 0
+        if not did:
+            raise ValueError("Hier gibt es gerade nichts zu wiederholen.")
+        return {"deck_id": did, "name": title, "count": len(self._col.decks.cids(did))}
+
     # ---------- 2. study plan across decks ----------
 
     @_locked

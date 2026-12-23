@@ -725,7 +725,7 @@ export async function plan_next() {
 
 // these only read: the web has nothing new to pull afterwards
 const READS = new Set(['warm', 'statistics', 'weak_spots', 'difficult_cards', 'card_info', 'deck_options', 'notetype',
-  'preview_template', 'inspect_import', 'search'])
+  'preview_template', 'inspect_import', 'search', 'exam_forecast'])
 
 export async function worker(method, args = []) {
   await flush() // the worker must see everything done here

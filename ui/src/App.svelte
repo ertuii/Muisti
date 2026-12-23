@@ -128,6 +128,11 @@
     if (r) go('study', { deckId: r.deck_id, deckName: r.name, temporary: true, practice: true })
   }
 
+  async function reviewWeak(deckId, kind, name) {
+    const r = await run(() => api.review_weak(deckId, kind, name))
+    if (r) go('study', { deckId: r.deck_id, deckName: r.name, temporary: true })
+  }
+
   const studyPlan = (minutes) => go('study', { plan: true, minutes, deckName: t('Lernplan') })
 
   function go(name, extra = {}) {
@@ -238,7 +243,7 @@
     {:else if view.name === 'settings'}
       <Settings {notify} {refresh} {checkUpdate} onTour={() => { go('today'); onboarding = 'tour' }} />
     {:else if view.name === 'exams' && overview}
-      <Exams {flat} {overview} {run} {notify} />
+      <Exams {flat} {overview} {run} {notify} onReview={reviewWeak} />
     {:else if view.name === 'inbox'}
       <Inbox {flat} {notify} {refresh} />
     {:else if view.name === 'stats'}

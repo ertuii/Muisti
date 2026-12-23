@@ -150,6 +150,43 @@ for host, refused in ((f"127.0.0.1:{port}", False), (f"localhost:{port}", False)
     assert (conn.getresponse().status == 403) == refused, host  # "/" is 404 in CI before the UI is built
 server.stop()
 
+# 5b. forecast: what is still remembered on exam day if studying stopped today (from the review log, FSRS stays off)
+core.create_deck("Prognose::Netze")
+pr = core._col.decks.id("Prognose")
+for i in range(18):
+    core.add_note("Basic", "Prognose::Netze" if i < 6 else "Prognose", [f"P{i}", "A"], ["fest"] if i >= 12 else ["leech"])
+pc = sorted(core._col.find_cards("deck:Prognose"))
+now_ms = int(datetime.datetime.now().timestamp() * 1000)
+def studied(cid, ages, ivl):  # a card learned and reviewed `ages` days ago
+    for k, age in enumerate(ages):
+        core._col.db.execute("insert into revlog values (?,?,-1,3,?,1,2500,1000,?)", now_ms - age * 86400000 + cid % 1000, cid, ivl, 0 if k == 0 else 1)
+    core._col.db.execute("update cards set type = 2, queue = 2, reps = ?, ivl = ?, due = ? where id = ?", len(ages), ivl, core._col.sched.today + ivl, cid)
+for cid in pc[:6]:
+    studied(cid, [40], 1)  # seen once, long ago
+for cid in pc[12:]:
+    studied(cid, [90, 80, 50, 2], 60)
+core.set_exam(pr, (datetime.date.today() + datetime.timedelta(days=20)).isoformat())
+f = next(x for x in core.exam_forecast() if x["deck_id"] == pr)
+assert f["learned"] == 12 and 0 < f["retention"] < 100, f  # the 6 new cards don't count
+assert [(w["kind"], w["name"]) for w in f["weak"]] == [("deck", "Prognose::Netze")], f  # below average; "leech" is no topic
+assert f["weak"][0]["retention"] < f["retention"] and f["weak"][0]["cards"] == 6
+core.set_exam(pr, (datetime.date.today() + datetime.timedelta(days=60)).isoformat())
+assert next(x for x in core.exam_forecast() if x["deck_id"] == pr)["retention"] < f["retention"]  # later exam, more forgotten
+core.suspend(pc[:6])
+assert next(x for x in core.exam_forecast() if x["deck_id"] == pr)["learned"] == 6
+core.suspend(pc[:6], False)
+p = core.review_weak(pr, "deck", "Prognose::Netze")
+assert p["count"] == 6
+before = next(x for x in core.exam_forecast() if x["deck_id"] == pr)
+assert before["learned"] == 12  # cards in the temporary deck still belong to the exam
+c = core.next_card(p["deck_id"])
+core.answer(c["card_id"], 3)
+core.end_prelearn(p["deck_id"])
+assert next(x for x in core.exam_forecast() if x["deck_id"] == pr)["retention"] > before["retention"]  # the answer counts
+core.set_exam(pr, (datetime.date.today() - datetime.timedelta(days=1)).isoformat())
+assert not [x for x in core.exam_forecast() if x["deck_id"] == pr]  # over
+core.set_exam(pr, None)
+
 core.set_exam(bio, None)
 assert core.exam_plan() == []
 core._close()

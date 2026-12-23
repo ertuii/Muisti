@@ -849,5 +849,10 @@
  "Mehr wiederholen": "More reviews",
  "Los": "Go",
  "In „{name}“ gibt es keine neuen Karten mehr.": "There are no new cards left in “{name}”.",
- "In den nächsten Tagen ist hier nichts fällig.": "Nothing is due here in the coming days."
+ "In den nächsten Tagen ist hier nichts fällig.": "Nothing is due here in the coming days.",
+ "Sitzt am Prüfungstag": "Remembered on exam day",
+ "von {n} gelernten": "of {n} learned",
+ "Die schwächsten Karten dieses Themas jetzt wiederholen": "Review the weakest cards of this topic now",
+ "Die Prozentzahl gilt, wenn du ab heute nichts mehr wiederholst. Sie steigt mit jeder Wiederholung. Neue Karten zählen erst, wenn du sie gelernt hast. Darunter stehen die schwächsten Themen; der Strich ist der Schnitt der Prüfung.": "The percentage applies if you stop reviewing today. It rises with every review. New cards count once you have learned them. Below are the weakest topics; the line marks the exam’s average.",
+ "Hier gibt es gerade nichts zu wiederholen.": "There is nothing to review here right now."
 }

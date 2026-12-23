@@ -849,5 +849,10 @@
  "Mehr wiederholen": "Más repasos",
  "Los": "Ir",
  "In „{name}“ gibt es keine neuen Karten mehr.": "No quedan tarjetas nuevas en «{name}».",
- "In den nächsten Tagen ist hier nichts fällig.": "Aquí no vence nada en los próximos días."
+ "In den nächsten Tagen ist hier nichts fällig.": "Aquí no vence nada en los próximos días.",
+ "Sitzt am Prüfungstag": "Recordado el día del examen",
+ "von {n} gelernten": "de {n} aprendidas",
+ "Die schwächsten Karten dieses Themas jetzt wiederholen": "Repasar ahora las tarjetas más débiles de este tema",
+ "Die Prozentzahl gilt, wenn du ab heute nichts mehr wiederholst. Sie steigt mit jeder Wiederholung. Neue Karten zählen erst, wenn du sie gelernt hast. Darunter stehen die schwächsten Themen; der Strich ist der Schnitt der Prüfung.": "El porcentaje vale si dejas de repasar hoy. Sube con cada repaso. Las tarjetas nuevas cuentan cuando las hayas aprendido. Debajo están los temas más débiles; la línea marca la media del examen.",
+ "Hier gibt es gerade nichts zu wiederholen.": "Ahora mismo no hay nada que repasar aquí."
 }

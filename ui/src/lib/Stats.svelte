@@ -3,6 +3,7 @@
 </script>
 
 <script>
+  import Meter from './Meter.svelte'
   import { api } from './api.js'
   import Bars from './Bars.svelte'
   import { lang, t, tmsg } from './i18n.js'
@@ -122,10 +123,7 @@
             {#each spots.spots as w (w.kind + w.name)}
               <li>
                 <span class="wname"><span class="kind">{w.kind === 'tag' ? t('Tag') : t('Stapel')}</span>{w.name}</span>
-                <span class="meter" title={t('{p} % von {n} Wiederholungen', { p: w.retention, n: w.reviews })}>
-                  <i style:width="{w.retention}%"></i>
-                  <span class="avg" style:left="{spots.overall}%"></span>
-                </span>
+                <Meter value={w.retention} avg={spots.overall} title={t('{p} % von {n} Wiederholungen', { p: w.retention, n: w.reviews })} />
                 <span class="num val">{w.retention} %</span>
                 <span class="num muted cnt">{t('{n} von {m} falsch', { n: w.wrong, m: w.reviews })}</span>
                 <button class="ghost sm" disabled={!!starting || !w.cards} title={t('{n} Karten üben', { n: w.cards })} onclick={() => practice(w)}>{starting === w ? t('Wird vorbereitet …') : `${t('Üben')} (${w.cards})`}</button>
@@ -256,9 +254,6 @@
   .weak li { display: grid; grid-template-columns: minmax(140px, 1.4fr) 2fr 52px auto auto; align-items: center; gap: 14px; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
   .wname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .kind { font-size: 11px; font-weight: 500; color: var(--ink-2); background: var(--paper-2); border-radius: 99px; padding: 1px 7px; margin-right: 8px; }
-  .meter { position: relative; height: 10px; background: var(--paper-3); border-radius: 4px; }
-  .meter i { position: absolute; inset: 0 auto 0 0; background: var(--heat-3); border-radius: 4px; }
-  .meter .avg { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
   .val { font-weight: 650; text-align: right; }
   .cnt { text-align: right; font-size: 13px; white-space: nowrap; }
   h2 { font-size: 16px; font-weight: 700; }
