@@ -15,6 +15,8 @@ import threading
 import urllib.request
 from pathlib import Path
 
+from . import __version__
+
 LABEL = "app.muisti.reminder"  # LaunchAgent label
 BADGE_LABEL = "app.muisti.badge"  # macOS: keeps the Dock badge current while the app is closed
 BADGE_EVERY = 1800  # seconds
@@ -46,9 +48,12 @@ def _plist_path(label: str = LABEL) -> Path:
 
 
 def _agent(label: str, flag: str, **when) -> bytes:
-    d = {"Label": label, "ProgramArguments": command(flag), "ProcessType": "Interactive", **when}
+    # The version is only there to change the plist with every update, so _launch_agent registers the job again:
+    # macOS pins the job to the app's signature and would kill its first start after an update (a crash report).
+    env = {"MUISTI_VERSION": __version__}
     if os.environ.get("MUISTI_DIR"):  # a separate profile reminds about its own cards
-        d["EnvironmentVariables"] = {"MUISTI_DIR": os.environ["MUISTI_DIR"]}
+        env["MUISTI_DIR"] = os.environ["MUISTI_DIR"]
+    d = {"Label": label, "ProgramArguments": command(flag), "ProcessType": "Interactive", "EnvironmentVariables": env, **when}
     return plistlib.dumps(d)
 
 

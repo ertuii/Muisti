@@ -57,6 +57,19 @@ b = plistlib.loads(notify.badge_plist())
 assert b["Label"] == notify.BADGE_LABEL and b["RunAtLoad"] and b["StartInterval"] == 1800
 assert b["ProgramArguments"][-1] == "--badge"
 
+# registered once per version: macOS pins the job to the app's signature and kills it after an update otherwise
+if sys.platform == "darwin":
+    ran, tmp = [], Path(tempfile.mkdtemp())
+    real = notify._run, notify._plist_path, notify.__version__
+    notify._run, notify._plist_path = (lambda args: ran.append(args[1])), (lambda label=notify.LABEL: tmp / f"{label}.plist")
+    for version, want in (("1.0.0", ["bootout", "bootstrap"]), ("1.0.0", []), ("1.0.1", ["bootout", "bootstrap"])):
+        for job in (lambda: notify.install("18:30"), lambda: notify.install_badge(True)):
+            ran.clear()
+            notify.__version__ = version
+            job()
+            assert ran == want, (version, ran)
+    notify._run, notify._plist_path, notify.__version__ = real
+
 done, badges = [], []
 notify.install, notify.uninstall = (lambda t: done.append(t)), (lambda: done.append("off"))
 notify.install_badge = lambda on: badges.append(on)
