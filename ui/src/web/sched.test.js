@@ -2,7 +2,7 @@
 // (default preset, values read from describe_next_states in a fresh collection).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { limits, label, outcomes, queue, newOrderFor, timing, revlogFor, setDue } from './sched.js'
+import { limits, label, outcomes, queue, dueSecs, newOrderFor, timing, revlogFor, setDue } from './sched.js'
 import stock from './stock.json' with { type: 'json' }
 
 const conf = stock.deck_configs[0]
@@ -137,4 +137,19 @@ test('study more: a negative done-count lets that many more through', () => {
   const own = { ...conf, new: { ...conf.new, perDay: 4 } }
   assert.equal(limits({ ...deck, newLimit: null, newToday: [t.today, 4 - 3] }, own, t.today).new, 3)
   assert.equal(limits({ ...deck, newLimit: null, newToday: [t.today, -3] }, own, t.today).new, 7)
+})
+
+// same numbers as test_time_estimate in tests/test_core.py
+test('time estimate: due cards by their own days, new cards by first days', () => {
+  const log = (cid, ago, secs, ease = 3, n = 0) => ({ id: (t.cutoff - ago * 86400 - 3600 + n) * 1000, cid, ease, time: secs * 1000 })
+  const revlog = [
+    log(1, 5, 30), log(1, 5, 30, 3, 1), log(1, 3, 40, 1), log(1, 3, 20, 3, 1), // first day 60 s, then 60 s
+    log(2, 5, 20), log(2, 3, 10), log(2, 2, 0, 0), // first day 20 s, then 10 s; a reset doesn't count
+    log(3, 5, 40), // first day 40 s, no later day: mean of the known ones, 35 s
+  ]
+  const cards = [1, 2, 3].map((id) => ({ id, queue: 2, due: t.today }))
+  const deck = (n, review, c = cards) => [{ new: n, learn: 0, review, cards: c }]
+  assert.equal(dueSecs(revlog, deck(2, 3), t), 2 * 40 + 60 + 10 + 35)
+  assert.equal(dueSecs(revlog, deck(0, 1, [cards[0], { ...cards[1], due: t.today + 1 }]), t), 60)
+  assert.equal(dueSecs([], deck(2, 3), t), 2 * 30 + 3 * 10)
 })

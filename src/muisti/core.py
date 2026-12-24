@@ -160,6 +160,34 @@ class Core:
     def _due_today(self) -> int:
         return sum(d["new"] + d["learn"] + d["review"] for d in self.decks() if not d["archived"])
 
+    _DAYS = """with sums as (select cid, (? - id / 1000 - 1) / 86400 as ago, sum(time) / 1000.0 as secs
+                             from revlog where ease > 0 group by cid, ago),
+                    days as (select *, ago = max(ago) over (partition by cid) as first from sums) """
+
+    def _due_secs(self) -> float:
+        """Estimated study time for today's due cards. The unit is a card's whole day, so "Nochmal" rounds and learning
+        steps count. Known cards: the mean of their own days, else that of all known cards in the last 30 days.
+        New cards: what cards took on their first day in the last 30 days. As dueSecs() in ui/src/web/sched.js.
+        ponytail: one mean for all new cards, per deck if decks turn out to differ a lot"""
+        db, sched = self._col.db, self._col.sched
+        new, known = db.first(
+            self._DAYS + "select avg(case when first then secs end), avg(case when not first then secs end) from days where ago < 30",
+            sched.day_cutoff)
+        new, known = new or 30, known or 10  # no history yet
+        total = 0
+        for d in self.decks():
+            if d["archived"]:
+                continue
+            total += d["new"] * new
+            if n := d["learn"] + d["review"]:  # the mean of all due cards: a daily limit may let through only some
+                ids = ",".join(map(str, self._col.decks.deck_and_child_ids(d["id"])))
+                total += n * (db.scalar(
+                    self._DAYS + f"""select avg(coalesce(own.secs, ?)) from cards c
+                        left join (select cid, avg(secs) as secs from days where not first group by cid) own on own.cid = c.id
+                        where c.did in ({ids}) and (c.queue in (1, 4) or (c.queue in (2, 3) and c.due <= ?))""",
+                    sched.day_cutoff, known, sched.today) or known)
+        return total
+
     def _unarchive(self, deck_id: int) -> list[int]:
         ids = [i for i in self._col.get_config(self._ARCHIVED, []) if i != deck_id]
         self._col.set_config(self._ARCHIVED, ids)
@@ -1567,10 +1595,8 @@ class Core:
         while past.get(streak + (0 if past.get(0) else 1)):
             streak += 1
         month_ago = (cutoff - 30 * 86400) * 1000
-        passed, total, secs = db.first(
-            "select sum(ease > ?), count(), sum(time) / 1000.0 from revlog where id > ? and type = 1", self._fail_ease(), month_ago
-        ) or (0, 0, 0)
-        avg_secs = (db.scalar("select avg(time) / 1000.0 from revlog where id > ?", month_ago) or 10)
+        passed, total = db.first(
+            "select sum(ease > ?), count() from revlog where id > ? and type = 1", self._fail_ease(), month_ago)
         features = self.features()
         if features["exams"]:
             self._follow_exams()  # before counting: the limit decides how many new cards are due
@@ -1578,7 +1604,7 @@ class Core:
         self._reminder_changed(due)
         return {
             "due": due,
-            "minutes": round(due * avg_secs / 60),
+            "minutes": round(self._due_secs() / 60),
             "streak": streak,
             "retention": round(100 * passed / total) if total else None,
             "past": [past.get(i, 0) for i in range(past_days - 1, -1, -1)],  # oldest first, last = today

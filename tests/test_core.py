@@ -83,11 +83,35 @@ def test_review_more_menu():
     assert info["deck"] == "Mehr" and info["reviews"] == 1 and info["revlog"][0]["button"] == 3
 
 
+def test_time_estimate():
+    """Due cards by their own days, new cards by first days; same numbers as in ui/src/web/sched.test.js."""
+    core = Core(str(Path(tempfile.mkdtemp()) / "c.anki2"))
+    deck = core.create_deck("D")
+    for i in range(5):
+        core.add_note("Basic", "D", {"Front": f"q{i}", "Back": "a"}, [])
+    db, sched = core._col.db, core._col.sched
+    a, b, c = db.list("select id from cards order by id limit 3")
+    assert core._due_secs() == 5 * 30  # no history yet
+    db.execute(f"update cards set type = 2, queue = 2, due = ?, ivl = 3 where id in ({a},{b},{c})", sched.today)
+    for n, (cid, ago, secs, ease) in enumerate([
+        (a, 5, 30, 3), (a, 5, 30, 3), (a, 3, 40, 1), (a, 3, 20, 3),
+        (b, 5, 20, 3), (b, 3, 10, 3), (b, 2, 0, 0), (c, 5, 40, 3),
+    ]):
+        db.execute("insert into revlog values (?,?,0,?,1,1,2500,?,1)",
+                   (sched.day_cutoff - ago * 86400 - 3600) * 1000 + n, cid, ease, secs * 1000)
+    assert core._due_secs() == 2 * 40 + 60 + 10 + 35
+    assert core.overview()["minutes"] == 3
+    core.set_archived(deck, True)
+    assert core._due_secs() == 0
+    core._close()
+
+
 if __name__ == "__main__":
     test_roundtrip()
     test_data_dir_moves_betteranki_folder()
     test_language()
     test_review_more_menu()
+    test_time_estimate()
     print("ok")
 
 

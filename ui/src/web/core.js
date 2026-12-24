@@ -4,7 +4,7 @@
 // worker (web-api/worker.py), which runs core.py itself: api.js sends every method this file lacks there.
 import { S, write, pull, flush, save, sb, mediaUrls, uploadMedia, unsynced, userId, storageKey } from './db.js'
 import { renderCard, stripHtml, clozeNumbers, clozeTexts, compareAnswer } from './render.js'
-import { timing, limits, queue, newOrderFor, outcomes, label, revlogFor, isLeech, setDue } from './sched.js'
+import { timing, limits, queue, dueSecs, newOrderFor, outcomes, label, revlogFor, isLeech, setDue } from './sched.js'
 import { search as runSearch } from './search.js'
 import { lang, t as tr } from '../lib/i18n.js'
 import { reasonOf, withoutReport } from '../lib/tags.js'
@@ -102,7 +102,8 @@ export function decks() {
   return roots.sort(byOrder)
 }
 
-const dueToday = () => decks().reduce((s, d) => s + (d.archived ? 0 : d.new + d.learn + d.review), 0)
+const openDecks = () => decks().filter((d) => !d.archived)
+const dueToday = (open = openDecks()) => open.reduce((s, d) => s + d.new + d.learn + d.review, 0)
 
 /** Drag & drop on "Heute": the deck's parent (null = top level) and the order of all decks as shown. */
 export function move_deck(deck_id, parent_id, order) {
@@ -551,16 +552,12 @@ export function overview(past_days = 126, future_days = 28) {
   const tm = t()
   const past = new Array(past_days).fill(0)
   const monthAgo = (tm.cutoff - 30 * 86400) * 1000
-  let passed = 0, total = 0, timeSum = 0, timeN = 0
+  let passed = 0, total = 0
   const failEase = features().hard_wrong ? 2 : 1
   for (const r of S.revlog.values()) {
     const ago = Math.floor((tm.cutoff - r.id / 1000 - 1) / 86400)
     if (ago < past_days) past[past_days - 1 - ago]++
-    if (r.id > monthAgo) {
-      timeSum += r.time
-      timeN++
-      if (r.type === 1) { total++; if (r.ease > failEase) passed++ }
-    }
+    if (r.id > monthAgo && r.type === 1) { total++; if (r.ease > failEase) passed++ }
   }
   const future = new Array(future_days).fill(0)
   for (const c of S.cards.values()) {
@@ -572,9 +569,10 @@ export function overview(past_days = 126, future_days = 28) {
   while (streak < past_days && back(streak + (back(0) ? 0 : 1))) streak++
   const features_ = features()
   if (features_.exams) followExams() // before counting: the limit decides how many new cards are due
-  const due = dueToday()
+  const open = openDecks()
+  const secs = dueSecs(S.revlog.values(), open.map((d) => ({ ...d, cards: cardsIn(subtree(d.id)) })), tm)
   return {
-    due, minutes: Math.round((due * (timeN ? timeSum / timeN / 1000 : 10)) / 60), streak,
+    due: dueToday(open), minutes: Math.round(secs / 60), streak,
     retention: total ? Math.round((100 * passed) / total) : null, past, future, overdue: overdue(tm),
     features: features_, exams: features_.exams ? exam_plan() : [], exam_buffer: cfg(EXAM_BUFFER, null), inbox: inbox_count(),
     // nothing chosen and nothing learned yet: the UI asks for the extras and offers the tour

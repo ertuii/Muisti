@@ -63,6 +63,35 @@ export function queue(cards, limitsOf, t, learnAhead = 1200, newOrder = newOrder
   }
 }
 
+/**
+ * Estimated seconds for today's due cards, as _due_secs() in core.py: known cards take the mean of their own days
+ * (all answers of a day together), new cards what cards took on their first day in the last 30 days.
+ * decks: per top-level deck its counts {new, learn, review} and its cards.
+ */
+export function dueSecs(revlog, decks, t) {
+  const byCard = new Map() // cid -> Map(days ago -> seconds)
+  for (const r of revlog) {
+    if (!r.ease) continue // reset, due date set by hand
+    const ago = Math.floor((t.cutoff - r.id / 1000 - 1) / DAY)
+    if (!byCard.has(r.cid)) byCard.set(r.cid, new Map())
+    const days = byCard.get(r.cid)
+    days.set(ago, (days.get(ago) ?? 0) + r.time / 1000)
+  }
+  const mean = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0)
+  const firsts = [], later = [], own = new Map()
+  for (const [cid, days] of byCard) {
+    const first = Math.max(...days.keys())
+    if (first < 30) firsts.push(days.get(first))
+    days.delete(first)
+    for (const [ago, secs] of days) if (ago < 30) later.push(secs)
+    if (days.size) own.set(cid, mean([...days.values()]))
+  }
+  const fresh = mean(firsts) || 30, known = mean(later) || 10 // no history yet
+  const isDue = (c) => c.queue === 1 || c.queue === 4 || ((c.queue === 2 || c.queue === 3) && c.due <= t.today)
+  return decks.reduce((sum, d) => sum + d.new * fresh
+    + (d.learn + d.review) * (mean(d.cards.filter(isDue).map((c) => own.get(c.id) ?? known)) || known), 0)
+}
+
 const rnd = (x, seed) => { const v = Math.sin(x * 12.9898 + seed * 78.233) * 43758.5453; return v - Math.floor(v) }
 
 /**
