@@ -1,6 +1,6 @@
 import sys
 
-__version__ = "0.26.5"  # keep in sync with pyproject.toml; a release tag is v<this>
+__version__ = "0.27.0"  # keep in sync with pyproject.toml; a release tag is v<this>
 
 
 def _selfcheck() -> None:
