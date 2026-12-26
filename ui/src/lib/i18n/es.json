@@ -844,11 +844,7 @@
  "Leer lassen, dann bleibt das letzte Fünftel der Zeit frei (1 bis 7 Tage).": "Si lo dejas vacío, queda libre el último quinto del tiempo (de 1 a 7 días).",
  "Tage vorher": "días antes",
  "Weiter lernen": "Seguir estudiando",
- "Mehr neue Karten": "Más tarjetas nuevas",
- "Mehr wiederholen": "Más repasos",
  "Los": "Ir",
- "In „{name}“ gibt es keine neuen Karten mehr.": "No quedan tarjetas nuevas en «{name}».",
- "In den nächsten Tagen ist hier nichts fällig.": "Aquí no vence nada en los próximos días.",
  "Sitzt am Prüfungstag": "Recordado el día del examen",
  "von {n} gelernten": "de {n} aprendidas",
  "Die schwächsten Karten dieses Themas jetzt wiederholen": "Repasar ahora las tarjetas más débiles de este tema",
@@ -884,5 +880,8 @@
  "{p} % richtig": "{p} % correctas",
  "zu wenige Antworten": "muy pocas respuestas",
  "{n} Wiederholungen": "{n} repasos",
- "7 Tage bis {d}": "7 días hasta el {d}"
+ "7 Tage bis {d}": "7 días hasta el {d}",
+ "Mehr gibt es heute nicht: {n} neue, {r} Wiederholungen.": "Hoy no hay más: {n} nuevas, {r} repasos.",
+ "Davon gibt es in diesem Stapel heute keine Karten mehr.": "Hoy no quedan tarjetas de ese tipo en este mazo.",
+ "Die Unterstapel haben eigene Limits und lassen zusammen höchstens {n} neue Karten pro Tag durch. Damit dein Wert wirkt, kreuze unten „Auch für alle {m} Unterstapel übernehmen“ an.": "Los submazos tienen sus propios límites y juntos dejan pasar como máximo {n} tarjetas nuevas al día. Para que tu valor tenga efecto, marca abajo «Aplicar también a los {m} submazos»."
 }

@@ -75,6 +75,10 @@ def test_today_only_does_not_make_a_deck_individual():
     o = core.deck_options(a)
     assert not o["individual"] and o["limits"]["new_today"] == 2 and o["new_per_day"] == 20
     assert next(d for d in core.decks() if d["id"] == a)["new"] == 2
+    d = core._col.decks.get(a)
+    d["newLimitToday"]["today"] -= 1  # set yesterday: over
+    core._col.decks.save(d)
+    assert core.deck_options(a)["limits"]["new_today"] is None
     core.save_deck_options(a, {**o, "use_preset": o["preset_id"], "limits": {**o["limits"], "new_today": None}})
     assert core.deck_options(a)["limits"]["new_today"] is None
     assert next(d for d in core.decks() if d["id"] == a)["new"] == 6
@@ -185,25 +189,58 @@ def test_individual_options_are_sent_to_other_devices():
     assert any(r["key"] == core._BASE and json.dumps(r["val"]) for r in sent["config"])
 
 
+def test_study_more_brings_exactly_what_was_asked_despite_used_up_limits():
+    core = new_core()
+    top, sub = core.create_deck("T"), core.create_deck("T::S_1")
+    for i in range(20):
+        core.add_note("Basic", "T::S_1", [f"q{i}", "x"])
+    core.save_deck_options(sub, {**core.deck_options(sub), "new_per_day": 2})
+
+    def study(did, ease=4):
+        n = 0
+        while card := core.next_card(did):
+            core.answer(card["card_id"], ease)
+            n += 1
+        return n
+
+    assert study(top) == 2  # the subdeck's limit is used up
+    cids = core._col.decks.cids(sub)
+    done = {c for c in cids if core._col.get_card(c).type == 2}
+    core.set_due_date([c for c in cids if c not in done][:4], "5")  # reviews due in 5 days
+    for _ in range(2):  # and again after that
+        r = core.study_more(top, 3, 2)
+        assert (r["new"], r["review"]) == (3, 2)
+        assert not done & set(core._col.decks.cids(r["deck_id"]))  # nothing twice on one day
+        assert study(r["deck_id"]) == 5
+    r = core.study_more(sub, 99, 99)
+    assert (r["new"], r["review"]) == (8, 0)
+    core.answer(core.next_card(r["deck_id"])["card_id"], 1)
+    core.end_prelearn(r["deck_id"])
+    assert {d.name for d in core._col.decks.all_names_and_ids()} == {"Standard", "T", "T::S_1"}  # no leftovers
+    assert len(core._col.decks.cids(sub)) == 20
+    try:
+        core.study_more(top, 0, 5)
+        assert False
+    except ValueError:
+        pass
+    core.end_prelearn(r["deck_id"])  # already gone: harmless
+
+
+def test_subdeck_limits_that_hold_a_deck_back():
+    core = new_core()
+    top, sub = core.create_deck("T"), core.create_deck("T::S")
+    for i in range(20):
+        core.add_note("Basic", "T::S", [f"q{i}", "x"])
+    core.save_deck_options(sub, {**core.deck_options(sub), "new_per_day": 2})
+    o = core.deck_options(top)
+    assert o["subdecks_new"] == 2 and core.deck_options(sub)["subdecks_new"] is None
+    core.save_deck_options(top, {**o, "limits": {**o["limits"], "new_today": 15}, "limits_to_subdecks": True})
+    assert core.deck_options(top)["subdecks_new"] == 15
+    assert next(d for d in core.decks() if d["id"] == top)["new"] == 15
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn()
     print("ok")
-
-
-def test_study_more_raises_todays_limit_and_pulls_reviews_ahead():
-    core = new_core()
-    a = core.create_deck("A_1")
-    for i in range(6):
-        core.add_note("Basic", "A_1", [f"q{i}", "x"])
-    core.save_deck_options(a, {**core.deck_options(a), "new_per_day": 2})
-    core.extend_limits(a, 3, 0)
-    assert {d["name"]: d["new"] for d in core.decks()}["A_1"] == 5
-
-    cids = core._col.decks.cids(a)
-    core.set_due_date(cids[:2], "5")  # reviews due in 5 days
-    r = core.review_ahead(a, 1)
-    assert r["count"] == 1 and r["name"] == "Vorlernen: A_1"
-    core.end_prelearn(r["deck_id"])
-    assert not core._col.decks.by_name(r["name"])

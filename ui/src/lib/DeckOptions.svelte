@@ -109,7 +109,7 @@
 
   // what is not a preset's value: facts about the deck, today's limits, and the options Anki only has for all decks
   const NOT_PRESET = new Set(['deck_name', 'preset_id', 'individual', 'base_preset_name', 'others', 'presets', 'fsrs', 'fsrs_optimized', 'days_since_optimize',
-    'limits', 'subdecks', 'exam_auto', 'new_cards_ignore_review_limit', 'apply_all_parent_limits', 'learn_steps', 'relearn_steps'])
+    'limits', 'subdecks', 'subdecks_new', 'exam_auto', 'new_cards_ignore_review_limit', 'apply_all_parent_limits', 'learn_steps', 'relearn_steps'])
   const formState = () => JSON.stringify([Object.entries(o).filter(([k]) => !NOT_PRESET.has(k)), steps])
   const changed = $derived(o && formState() !== loaded)
   const own = $derived(o && (o.individual || changed)) // the deck has (or will have) its own values
@@ -294,6 +294,9 @@
           {endsAuto ? t('Mit dem Speichern wird das automatische Tempo bis zur Prüfung ausgeschaltet: das Limit für neue Karten bleibt dann bei deinem Wert. Auf der Seite „Prüfungen“ schaltest du es wieder ein.')
             : t('Die neuen Karten pro Tag folgen automatisch dem Prüfungsplan dieses Stapels. Änderst du den Wert hier, wird das automatische Tempo bis zur Prüfung ausgeschaltet.')}
         </p>
+      {/if}
+      {#if o.subdecks_new != null && shownLimit('new') > o.subdecks_new && !toSubdecks}
+        <p class="auto ends" role="status">{t('Die Unterstapel haben eigene Limits und lassen zusammen höchstens {n} neue Karten pro Tag durch. Damit dein Wert wirkt, kreuze unten „Auch für alle {m} Unterstapel übernehmen“ an.', { n: o.subdecks_new, m: o.subdecks })}</p>
       {/if}
       <p class="muted">{t('„Normal“ ist der Wert für jeden Tag, „Nur heute“ gilt bis morgen.')}</p>
       <div class="checks">

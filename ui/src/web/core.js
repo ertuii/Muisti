@@ -171,16 +171,6 @@ export function reset_deck(deck_id) {
   return cards.length
 }
 
-// Anki's custom study "increase today's limit": a negative done-count lets that many more through (sched.limits)
-export function extend_limits(deck_id, newCards = 0, review = 0) {
-  const today = t().today
-  const done = (d, k) => (d[k]?.[0] === today ? d[k][1] : 0)
-  for (const id of subtree(deck_id)) {
-    const d = deckOf(id)
-    saveDeck({ ...d, newToday: [today, done(d, 'newToday') - newCards], revToday: [today, done(d, 'revToday') - review] })
-  }
-}
-
 // ---------- studying ----------
 
 let current = null // {card, results, typed, shown}
@@ -266,6 +256,7 @@ export function answer(card_id, ease) {
   const ms = Math.min(Date.now() - current.shown, current.cap * 1000)
   const log = { ...revlogFor(before, res, ease, ms), mod: 0 }
   if (card.queue === 2 && before.odid) Object.assign(card, { did: before.odid, odid: 0, odue: 0 }) // done in a filtered deck: home again
+  else if (before.odid && !res.preview) card.odue = card.due // as Anki: still learning, that is when it is due at home too
   const note = S.notes.get(before.nid)
   let noteAfter = null
   if (!res.preview && ease === 1 && card.type === 3 && isLeech(card, conf)) { // Anki: tag "leech", suspend if the preset says so
@@ -747,7 +738,10 @@ export async function worker(method, args = []) {
     throw new Error('Der Server ist gerade nicht erreichbar. Bitte versuch es gleich noch einmal.')
   }
   if (body.error) throw new Error(body.error)
-  if (!READS.has(method)) await pull() // and the web what the worker changed
+  if (!READS.has(method)) {
+    undoStack = [] // its rows are from before: undoing them could bring back a temporary deck that is gone
+    await pull() // and the web what the worker changed
+  }
   if (method.startsWith('export_')) await download(String(args[0]))
   return body.result
 }

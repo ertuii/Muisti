@@ -303,12 +303,33 @@ class Core:
             "fsrs": info.fsrs,
             "fsrs_optimized": len(c.fsrs_params_6) > 0,
             "days_since_optimize": info.days_since_last_fsrs_optimize,
-            "limits": {k: (getattr(lim, k) if lim.HasField(k) else None) for k in ("new_today", "review_today")},
+            "limits": {k: (getattr(lim, k) if getattr(lim, f"{k}_active") else None) for k in ("new_today", "review_today")},  # not yesterday's
             "exam_auto": deck_id in self._col.get_config(self._EXAM_AUTO, []) and str(deck_id) in self._exams(),
             "subdecks": len(self._col.decks.deck_and_child_ids(deck_id)) - 1,
+            "subdecks_new": self._subdecks_new(deck_id),
             "new_cards_ignore_review_limit": info.new_cards_ignore_review_limit,
             "apply_all_parent_limits": info.apply_all_parent_limits,
         }
+
+    def _subdecks_new(self, deck_id: int) -> int | None:
+        """How many new cards a day the subdecks' own limits let through at most, None if they don't hold this deck back."""
+        col = self._col
+
+        def limit(did):
+            d = col.decks.get(did)
+            today = d.get("newLimitToday") or {}
+            if today.get("today") == col.sched.today:
+                return today["limit"]
+            return d["newLimit"] if d.get("newLimit") is not None else col.decks.config_dict_for_deck_id(did)["new"]["perDay"]
+
+        def below(node):
+            kids = [k for k in node.children if not k.filtered]
+            if not kids or col.db.scalar("select 1 from cards where did = ? limit 1", node.deck_id):
+                return None
+            return sum(limit(k.deck_id) if (n := below(k)) is None else min(limit(k.deck_id), n) for k in kids)
+
+        node = col.decks.find_deck_in_tree(col.decks.deck_tree(), deck_id)
+        return below(node) if node else None
 
     def _save_configs(self, deck_id: int, info, cfg, fsrs: bool, limits=None, flags: dict | None = None, reschedule=False):
         from anki.deck_config_pb2 import UpdateDeckConfigsRequest
@@ -379,9 +400,11 @@ class Core:
         else:
             self._make_individual(deck_id, options)
         if options.get("limits_to_subdecks"):
+            values = {k: v for k, v in options.items() if k not in ("limits", "preset_id", "individual")}
+            today = {k: v for k, v in options.get("limits", {}).items() if v not in (None, "")}  # unset: theirs stay
             for did in self._col.decks.deck_and_child_ids(deck_id)[1:]:
-                if not self._col.decks.get(did)["dyn"]:  # their own today's limits stay
-                    self._make_individual(did, {k: v for k, v in options.items() if k not in ("limits", "preset_id", "individual")})
+                if not self._col.decks.get(did)["dyn"]:
+                    self._make_individual(did, {**values, "limits": today})
 
     @_locked
     def overwrite_preset(self, deck_id: int, options: dict) -> None:
@@ -901,14 +924,17 @@ class Core:
     _PRELEARN = "Vorlernen"
     _TEMP = ("Vorlernen", "Üben:")  # temporary filtered decks, removed when their session ends
 
-    def _temp_deck(self, name: str, search: str, order: int = 6, resched: bool = True, limit: int = 9999) -> int:
-        """A filtered deck for one session; previous ones of any temporary kind are removed first."""
+    def _drop_temp_decks(self) -> None:
         for d in self._col.decks.all_names_and_ids():
             if d.name.startswith(self._TEMP) and self._col.decks.is_filtered(d.id):
                 self._col.decks.remove([d.id])
-        did = self._col.decks.new_filtered(name)
+
+    def _temp_deck(self, name: str, search: str, order: int = 6, resched: bool = True) -> int:
+        """A filtered deck for one session; previous ones of any temporary kind are removed first."""
+        self._drop_temp_decks()
+        did = self._col.decks.new_filtered(name.replace("::", " · "))  # "::" would leave an empty parent deck behind
         d = self._col.decks.get(did)
-        d["terms"] = [[search, limit, order]]
+        d["terms"] = [[search, 9999, order]]
         d["resched"] = resched
         self._col.decks.save(d)
         if not self._col.sched.rebuild_filtered_deck(did).count:
@@ -932,20 +958,29 @@ class Core:
         return {"deck_id": did, "name": name, "count": len(self._col.decks.cids(did))}
 
     @_locked
-    def review_ahead(self, deck_id: int, count: int) -> dict:
-        """The next `count` reviews of a deck that are due on later days, in a temporary deck (end of 'study more')."""
-        deck = self._col.decks.name(deck_id)
+    def study_more(self, deck_id: int, new: int = 0, review: int = 0) -> dict:
+        """'Study more' after the day's work: exactly `new` new cards and `review` reviews of a deck and its subdecks in
+        a temporary deck. Daily limits don't count here: raising them only reached the deck itself, so a subdeck whose
+        own limit was used up still let nothing through. Reviews: overdue ones first, then those of the coming days."""
+        self._drop_temp_decks()  # first: their unanswered cards are available again
+        col, deck = self._col, self._col.decks.name(deck_id)
+        base = f'"deck:{_esc_search(deck)}" -deck:filtered -is:suspended -is:buried'
+        gather = col.decks.config_dict_for_deck_id(deck_id).get("newGatherPriority", 0) if not col.decks.is_filtered(deck_id) else 0
+        order = {3: "c.due desc", 4: "random()", 5: "random()"}.get(gather, "c.due, c.ord")  # the deck's own gather order
+        seen, first, siblings = set(), [], []
+        for cid in col.find_cards(f"{base} is:new", order=order) if new > 0 else []:
+            nid = col.db.scalar("select nid from cards where id = ?", cid)
+            (siblings if nid in seen else first).append(cid)  # siblings last: answering one may bury the other
+            seen.add(nid)
+        news = (first + siblings)[:max(0, int(new))]
+        # what was answered today is not worth repeating today, and would come back every time
+        reviews = list(col.find_cards(f"{base} is:review -is:learn -rated:1", order="c.due"))[:max(0, int(review))]
         name = f"{self._PRELEARN}: {deck}"
-        did = self._temp_deck(name, f'"deck:{_esc_search(deck)}" is:review -is:suspended -is:buried prop:due>0', 6, limit=max(1, int(count)))
+        cids = news + reviews
+        did = self._temp_deck(name, "cid:" + ",".join(map(str, cids)), 6) if cids else 0
         if not did:
-            raise ValueError("In den nächsten Tagen ist hier nichts fällig.")
-        return {"deck_id": did, "name": name, "count": len(self._col.decks.cids(did))}
-
-    @_locked
-    def extend_limits(self, deck_id: int, new: int = 0, review: int = 0) -> None:
-        """Today only: let `new` more new cards and `review` more reviews through (Anki's custom study)."""
-        self._col.decks.select(deck_id)
-        self._col.sched.extend_limits(int(new), int(review))
+            raise ValueError("Davon gibt es in diesem Stapel heute keine Karten mehr.")
+        return {"deck_id": did, "name": name, "new": len(news), "review": len(reviews)}
 
     @_locked
     def end_prelearn(self, deck_id: int) -> None:

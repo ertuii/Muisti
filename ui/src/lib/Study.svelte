@@ -40,7 +40,7 @@
   let timeUp = $state(false)
   let more = $state(false) // the done screen's "study more" choice is open
   let moreNew = $state(10)
-  let moreRev = $state(50)
+  let moreRev = $state(20)
   // svelte-ignore state_referenced_locally
   let left = $state(minutes) // plan: minutes left, fixed per session
 
@@ -143,6 +143,7 @@
     revealed = false
     typed = ''
     done = !card
+    if (done && !answered && !plan && !startTemp) more = true // opened with nothing due: only "study more" is left to do
     shownAt = Date.now()
     elapsed = 0
   }
@@ -231,16 +232,19 @@
     if (temporary) await api.end_prelearn(deckId)
     onOptions(card.home_deck_id)
   })
-  // "study more" (Anki's custom study): raise today's limit; reviews fall back to pulling in later ones
-  const studyMore = act(async (kind) => {
-    const n = Math.max(1, Math.round(kind === 'new' ? moreNew : moreRev) || 1)
-    await api.extend_limits(deckId, kind === 'new' ? n : 0, kind === 'new' ? 0 : n)
-    await next()
-    if (card) return (more = false)
-    if (kind === 'new') return notify(t('In „{name}“ gibt es keine neuen Karten mehr.', { name: tmsg(deckName) }))
-    const r = await api.review_ahead(deckId, n)
-    ;[deckId, deckName, temporary, more] = [r.deck_id, r.name, true, false]
-    await next()
+  // "study more": so many new cards and so many reviews in a temporary deck, as often as wanted
+  const studyMore = act(async () => {
+    if (busy) return
+    busy = true
+    try {
+      const [n, r] = [moreNew, moreRev].map((x) => Math.max(0, Math.round(x) || 0))
+      const got = await api.study_more(startDeck, n, r)
+      ;[deckId, deckName, temporary, more] = [got.deck_id, got.name, true, false]
+      if (got.new < n || got.review < r) notify(t('Mehr gibt es heute nicht: {n} neue, {r} Wiederholungen.', { n: got.new, r: got.review }))
+      await next()
+    } finally {
+      busy = false
+    }
   })
   const focus = (el) => void setTimeout(() => el.focus()) // also when opened from inside the card frame
   const showInfo = act(async (id) => {
@@ -364,20 +368,17 @@
         <p class="muted">{practice ? t('Geübt: Fälligkeiten und Lernstand deiner Karten bleiben unverändert.') : temporary ? t('Die Karten sind neu eingeplant. Lernkarten, die noch offen sind, kehren in ihre Stapel zurück.') : t('In „{name}“ ist gerade nichts mehr fällig. Lernkarten kommen nach ihrer Lernstufe zurück.', { name: deckName })}</p>
       {/if}
       {#if more}
-        <form class="more" onsubmit={(e) => (e.preventDefault(), studyMore('new'))}>
-          <label for="more-new">{t('Mehr neue Karten')}</label>
-          <input id="more-new" class="sm num" type="number" min="1" bind:value={moreNew} use:focus />
-          <button class="sm">{t('Los')}</button>
-        </form>
-        <form class="more" onsubmit={(e) => (e.preventDefault(), studyMore('review'))}>
-          <label for="more-rev">{t('Mehr wiederholen')}</label>
-          <input id="more-rev" class="sm num" type="number" min="1" bind:value={moreRev} />
-          <button class="sm">{t('Los')}</button>
+        <form class="more" onsubmit={(e) => (e.preventDefault(), studyMore())}>
+          <label for="more-new">{t('Neue Karten')}</label>
+          <input id="more-new" class="sm num" type="number" min="0" bind:value={moreNew} use:focus />
+          <label for="more-rev">{t('Wiederholungen')}</label>
+          <input id="more-rev" class="sm num" type="number" min="0" bind:value={moreRev} />
+          <button disabled={!(moreNew > 0 || moreRev > 0)}>{t('Los')}</button>
         </form>
       {/if}
       <div class="row">
-        <button onclick={exit}>{t('Zur Übersicht')}</button>
-        {#if !plan && !temporary && !practice && !more}<button class="ghost" onclick={() => (more = true)}>{t('Weiter lernen')}</button>{/if}
+        <button class:ghost={more} onclick={exit}>{t('Zur Übersicht')}</button>
+        {#if !plan && !startTemp && !more}<button class="ghost" onclick={() => (more = true)}>{t('Weiter lernen')}</button>{/if}
         <button class="ghost" onclick={undo}>{t('Letzte Antwort rückgängig')}</button>
       </div>
     </div>
@@ -475,9 +476,8 @@
   .good { border-bottom: 3px solid var(--m-green); }
   .easy { border-bottom: 3px solid var(--m-blue); }
   .done { margin: auto; max-width: 52ch; display: flex; flex-direction: column; gap: 12px; padding: 32px; }
-  .more { display: flex; align-items: center; gap: 8px; }
-  .more label { flex: 1; }
-  .more input { width: 7ch; }
+  .more { display: grid; grid-template-columns: 1fr 9ch; align-items: center; gap: 8px; }
+  .more button { grid-column: 2; justify-content: center; }
   .done h1 { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; }
   .row { display: flex; gap: 8px; margin-top: 12px; }
   .sheet-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.28); display: flex; justify-content: flex-end; z-index: 20; }

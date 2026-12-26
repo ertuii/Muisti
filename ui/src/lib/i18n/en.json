@@ -844,11 +844,7 @@
  "Leer lassen, dann bleibt das letzte Fünftel der Zeit frei (1 bis 7 Tage).": "Leave it empty to keep the last fifth of the time free (1 to 7 days).",
  "Tage vorher": "days before",
  "Weiter lernen": "Keep studying",
- "Mehr neue Karten": "More new cards",
- "Mehr wiederholen": "More reviews",
  "Los": "Go",
- "In „{name}“ gibt es keine neuen Karten mehr.": "There are no new cards left in “{name}”.",
- "In den nächsten Tagen ist hier nichts fällig.": "Nothing is due here in the coming days.",
  "Sitzt am Prüfungstag": "Remembered on exam day",
  "von {n} gelernten": "of {n} learned",
  "Die schwächsten Karten dieses Themas jetzt wiederholen": "Review the weakest cards of this topic now",
@@ -884,5 +880,8 @@
  "{p} % richtig": "{p} % correct",
  "zu wenige Antworten": "too few answers",
  "{n} Wiederholungen": "{n} reviews",
- "7 Tage bis {d}": "7 days up to {d}"
+ "7 Tage bis {d}": "7 days up to {d}",
+ "Mehr gibt es heute nicht: {n} neue, {r} Wiederholungen.": "More than that isn’t available today: {n} new, {r} reviews.",
+ "Davon gibt es in diesem Stapel heute keine Karten mehr.": "This deck has no more of those cards today.",
+ "Die Unterstapel haben eigene Limits und lassen zusammen höchstens {n} neue Karten pro Tag durch. Damit dein Wert wirkt, kreuze unten „Auch für alle {m} Unterstapel übernehmen“ an.": "The subdecks have their own limits and together let through at most {n} new cards a day. For your value to take effect, tick “Apply to all {m} subdecks too” below."
 }

@@ -240,7 +240,7 @@
             <td class="num c-review" class:zero={!d.review}>{d.review}</td>
             <td class="w">
               <span class="row-actions">
-                <button class={d.depth === 0 ? '' : 'ghost'} disabled={!total(d)} onclick={() => onStudy(d)}>{t('Lernen')}</button>
+                <button class={d.depth === 0 && total(d) ? '' : 'ghost'} disabled={d.filtered && !total(d)} onclick={() => onStudy(d)}>{t('Lernen')}</button>
                 <span class="menu-wrap">
                   <button class="plain" aria-label={t('Stapel-Aktionen')} onclick={() => (menuFor = menuFor === d.id ? null : d.id)}><Ellipsis size={18} /></button>
                   {#if menuFor === d.id}
