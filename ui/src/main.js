@@ -12,13 +12,19 @@ async function start() {
   const saved = await api.language().catch(() => null)
   const lang = setLang(saved)
   if (lang !== saved) api.set_language(lang).catch(() => {})
-  await import('./lib/theme.js')
+  // here and not in theme.js: that module already runs before the web app has loaded the collection
+  const { applyTheme } = await import('./lib/theme.js')
+  api.theme().then(applyTheme)
   mount(App, { target })
 }
 
 if (import.meta.env.MODE === 'web') {
   // web: sign in first, then load the collection from Supabase (src/web/db.js)
   navigator.serviceWorker?.register('/sw.js').catch((e) => console.warn('sw', e)) // offline: public/sw.js
+  // friends' invite link: out of the address bar first, the page "Freunde" picks it up (also after signing in)
+  const { stashInvite } = await import('./lib/friends.js')
+  stashInvite()
+  addEventListener('hashchange', () => location.hash.startsWith('#verbinden=') && (stashInvite(), location.reload())) // into an open tab
   const { sb, open } = await import('./web/db.js')
   const { data, error } = await sb.auth.getSession()
   // offline with an expired token the refresh fails: that is no logout, keep studying from the cache (web/db.js)

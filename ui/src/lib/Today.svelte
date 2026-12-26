@@ -3,11 +3,13 @@
   import { api, PASTELS, total, web } from './api.js'
   import Strip from './Strip.svelte'
   import AnkiMigration from './AnkiMigration.svelte'
+  import SendDeck from './SendDeck.svelte'
   import { lang, t } from './i18n.js'
 
-  let { decks, flat, overview, run, notify, onStudy, onAdd, onOptions, onPrelearn, onPlan, onInbox } = $props()
+  let { decks, flat, overview, run, notify, onStudy, onAdd, onOptions, onPrelearn, onPlan, onInbox, onFriends } = $props()
 
   let menuFor = $state(null)
+  let sending = $state(null) // the deck in the dialog "An Freund schicken"
   let renaming = $state(null)
   let renameText = $state('')
   let creating = $state(false)
@@ -137,6 +139,8 @@
 
 <svelte:window onkeydown={onKey} onclick={(e) => !(e.target instanceof Element && e.target.closest('.menu-wrap')) && (menuFor = confirmDelete = confirmReset = null)} />
 
+{#if sending}<SendDeck deck={sending} {notify} onClose={() => (sending = null)} {onFriends} />{/if}
+
 <div class="today">
   <header>
     <div>
@@ -252,6 +256,7 @@
                         <button class="plain" onclick={() => onOptions(d)}>{t('Optionen')}</button>
                         <button class="plain" onclick={() => { creating = true; newName = d.name + '::'; menuFor = null }}>{t('Unterstapel anlegen')}</button>
                         <button class="plain" onclick={() => exportDeck(d)}>{t('Als .apkg exportieren')}</button>
+                        {#if overview?.features.friends && onFriends}<button class="plain" onclick={() => { menuFor = null; sending = d }}>{t('An Freund schicken')}</button>{/if}
                         <button class="plain" onclick={() => { menuFor = null; run(() => api.set_archived(d.id, true), t('„{name}“ ist jetzt im Archiv', { name: d.short })) }}>{t('Archivieren')}</button>
                         <button class="plain del" onclick={() => reset(d)} title={t('Alle Karten (auch in Unterstapeln) werden wieder neu, Lernverlauf bleibt in der Statistik')}>
                           {confirmReset === d.id ? t('Wirklich alles zurücksetzen?') : t('Lernstand zurücksetzen')}

@@ -10,7 +10,7 @@ import { lang, t as tr } from '../lib/i18n.js'
 import { reasonOf, withoutReport } from '../lib/tags.js'
 
 const INBOX_TAG = 'Claude-Eingang'
-const FEATURES = { exams: false, plan: false, weak: false, inbox: true, hard_wrong: false, pomodoro: false, reminder: false }
+const FEATURES = { exams: false, plan: false, weak: false, inbox: true, hard_wrong: false, pomodoro: false, reminder: false, friends: false }
 const EXAMS = 'betteranki.exams' // {deck_id: "YYYY-MM-DD"}, same key as the desktop
 const EXAM_BUFFER = 'muisti.examBuffer' // days before the exam by which every new card is learned; null = automatic
 const EXAM_AUTO = 'muisti.examAuto' // ids of decks whose new-cards limit follows the pace of their exam
@@ -651,6 +651,16 @@ export async function cloud_logout() {
   location.reload()
 }
 
+// ---------- friends (Zusatzfunktion): supabase/migrations/20261226000000_friends.sql ----------
+
+/** One of the friends_* functions of the database, as core.py friends(). Sending and taking a deck runs on the worker. */
+export async function friends(fn, args = {}) {
+  if (fn !== 'ping') await flush() // the server reads the feature switch and the statistics from the synced rows
+  const { data, error } = await sb.rpc(`friends_${fn}`, args)
+  if (error) throw new Error(error.message)
+  return data
+}
+
 // ---------- exams & study plan (as core.py) ----------
 
 function overdue(tm) {
@@ -722,7 +732,7 @@ export async function plan_next() {
 
 // these only read: the web has nothing new to pull afterwards
 const READS = new Set(['warm', 'statistics', 'insights', 'weak_spots', 'difficult_cards', 'card_info', 'deck_options', 'notetype',
-  'preview_template', 'inspect_import', 'search', 'exam_forecast'])
+  'preview_template', 'inspect_import', 'search', 'exam_forecast', 'share_deck'])
 
 export async function worker(method, args = []) {
   await flush() // the worker must see everything done here

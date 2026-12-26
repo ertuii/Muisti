@@ -22,6 +22,7 @@ Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen �
 - **Notiztypen:** Felder, Kartenvorlagen und CSS bearbeiten, mit Live-Vorschau
 - **Von Anki umziehen:** erkennt Anki-Profile auf dem Rechner und übernimmt sie mit Lernstand und Medien (ersetzen oder hinzufügen); Anki bleibt unverändert
 - **Einstellungen:** Sprache (Deutsch, English, Español), Ankis globale Einstellungen (Tageswechsel, Vorauslernen, Zeitlimit, Anzeige, Lastverteilung, Editor, Sicherungsintervalle), optionale AnkiWeb-Synchronisierung, automatische Sicherungen + Wiederherstellen, Export der ganzen Sammlung, Claude-Befehl zum Kopieren
+- **Freunde** (Zusatzfunktion, braucht ein Muisti-Konto): mit einem einmaligen Einladungslink verbinden, Statistiken vergleichen (Wiederholungen, Lernzeit, Serie, Tageszeiten, Kartenzahl, Stapel, Prüfungen), sehen, wer online ist, und Stapel als Kopie verschicken. Niemand kann sehen oder suchen, wer ein Konto hat; was Freunde sehen, stellt man auf der Seite ein, und man sieht nur, was man selbst teilt
 - **Import/Export:** `.apkg`, `.colpkg`, CSV (mit Vorschau, Stapel- und Spaltenwahl), auch per Drag & Drop ins Fenster
 
 - **Eingang für Claude-Karten:** Karten, die Claude anlegt, warten ausgesetzt im Eingang, bis du sie übernimmst, bearbeitest oder verwirfst (abschaltbar)
@@ -83,6 +84,12 @@ Muisti gibt es auch im Browser (app.muisti.de, eigener Server), mit Konto (Supab
 5. Optional: Secrets `MUISTI_TEST_EMAIL`/`MUISTI_TEST_PASSWORD` (ein bestätigtes Testkonto), dann läuft `tests/test_cloud.py` auch in CI. Achtung: der Test leert die Online-Daten dieses Kontos.
 
 Datenbank-Änderungen kommen als neue Datei nach `supabase/migrations/` und werden vor dem Tag eingespielt (`supabase db push`). Nur ergänzen, nichts umbenennen: ältere Apps synchronisieren weiter. Geht es nicht anders, `sync_state.schema` erhöhen, dann bitten ältere Apps um ein Update statt zu synchronisieren.
+
+### Freunde
+
+Alles läuft über die Funktionen `friends_*` in `supabase/migrations/20261226000000_friends.sql`; die Tabellen selbst sind für die Apps gesperrt. Nach außen gehen nur der Anzeigename und die ID der Verbindung, nie E-Mail oder Konto-ID. `friends_mutual` legt fest, was zwei Leute voneinander sehen: nur Werte, die beide teilen, solange die Zusatzfunktion bei beiden an ist. Einladungscodes liegen nur als Hash in der Datenbank. Verschickte Stapel liegen als `.apkg` im privaten Bucket `shares`, bis sie angenommen oder abgelehnt sind, höchstens 30 Tage; `web-api/reminders.py` räumt stündlich auf (braucht `SUPABASE_SERVICE_KEY`).
+
+Test mit drei Konten, nur gegen ein lokales Supabase (Docker): `supabase start`, dann `MUISTI_LOCAL_URL=http://127.0.0.1:54321 MUISTI_LOCAL_KEY=<publishable key> uv run python tests/test_friends.py`.
 
 ## Website
 

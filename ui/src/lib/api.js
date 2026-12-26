@@ -36,6 +36,7 @@ export const EXTRAS = [
   { key: 'inbox', name: 'Karten von Claude erst prüfen', hint: 'Neue Karten von Claude warten im Eingang, bis du sie übernimmst. Ausgeschaltet werden sie sofort gelernt.' },
   { key: 'pomodoro', name: 'Pomodoro-Timer', hint: 'Beim Lernen über das Uhr-Symbol starten: lernen, dann Pause. Die Dauern stellst du in den Einstellungen ein.' },
   { key: 'reminder', name: 'Lern-Erinnerung', hint: 'Erinnert dich täglich ans Lernen und zeigt am App-Symbol, wie viele Karten noch offen sind.' },
+  { key: 'friends', name: 'Freunde', hint: 'Mit einem Einladungslink verbinden, Statistiken vergleichen und Stapel verschicken. Du bestimmst, was Freunde sehen. Braucht ein Muisti-Konto.' },
 ]
 
 // Anki's card flags (0 = none); labels go through t()

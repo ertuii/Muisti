@@ -1,6 +1,6 @@
 <script>
   // A percentage over time as a line in plain SVG; null = no value there (a gap). Hover shows the nearest point.
-  let { values, labels, tickEvery = 1, height = 150, tip, title } = $props()
+  let { values, labels, tickEvery = 1, height = 150, tip, title, color = 'var(--heat-3)', floor = 100 } = $props() // floor: lowest value of a second chart with the same scale
 
   let width = $state(600)
   let hover = $state(null)
@@ -11,7 +11,7 @@
   const TOP = 8
   const plotH = $derived(height - PAD_B)
   const known = $derived(values.filter((v) => v != null))
-  const min = $derived(Math.max(0, Math.min(80, Math.floor((Math.min(100, ...known) - 5) / 10) * 10))) // not from 0: the changes are what counts
+  const min = $derived(Math.max(0, Math.min(80, Math.floor((Math.min(floor, ...known) - 5) / 10) * 10))) // not from 0: the changes are what counts
   const x = $derived((i) => PAD_L + (i * (width - PAD_L - PAD_R)) / Math.max(1, values.length - 1))
   const y = $derived((v) => TOP + ((100 - v) / (100 - min)) * (plotH - TOP))
   const path = $derived(values.map((v, i) => (v == null ? '' : `${values[i - 1] == null ? 'M' : 'L'}${x(i)},${y(v)}`)).join(''))
@@ -24,7 +24,7 @@
   }
 </script>
 
-<div class="chart" bind:clientWidth={width}>
+<div class="chart" style:--line={color} bind:clientWidth={width}>
   <svg {width} {height} role="img" aria-label={title} onpointermove={move} onpointerdown={move} onpointerleave={() => (hover = null)}>
     <rect {width} {height} fill="transparent" />
     {#each [100, (100 + min) / 2, min] as v}
@@ -52,8 +52,8 @@
 <style>
   .chart { position: relative; margin-bottom: 10px; }
   svg { display: block; overflow: visible; touch-action: pan-y; }
-  path { fill: none; stroke: var(--heat-3); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-  circle { fill: var(--heat-3); stroke: var(--paper); stroke-width: 2; }
+  path { fill: none; stroke: var(--line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  circle { fill: var(--line); stroke: var(--paper); stroke-width: 2; }
   .grid { stroke: var(--rule); stroke-dasharray: 2 3; }
   .base { stroke: var(--rule-2); }
   .cross { stroke: var(--ink-3); }

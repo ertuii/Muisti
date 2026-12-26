@@ -20,7 +20,10 @@ from anki.collection import (
     ImportCsvRequest,
 )
 import anki.lang
+from anki.import_export_pb2 import ImportAnkiPackageUpdateCondition
 from anki.sound import SoundOrVideoTag, TTSTag
+
+_NEVER = ImportAnkiPackageUpdateCondition.IMPORT_ANKI_PACKAGE_UPDATE_CONDITION_NEVER
 
 # UI language (Settings) -> Anki's own strings: interval labels, undo names, import messages, stats
 _ANKI_LANGS = {"de": "de_DE", "en": "en_US", "es": "es_ES"}
@@ -784,6 +787,85 @@ class Core:
             self._reminder_changed()  # the reminder may have been changed on another device
         return out
 
+    # ---------- friends (Zusatzfunktion, needs a Muisti account): supabase/migrations/20261226000000_friends.sql ----------
+
+    _FRIENDS = {"state", "save_profile", "ping", "invite", "revoke_invite", "peek", "accept", "remove", "mute", "compare",
+                "answer_deck"}
+
+    def friends(self, fn: str, args: dict | None = None):
+        """One of the friends_* functions of the database. Not locked: studying goes on while the network answers."""
+        from . import cloud
+
+        if fn not in self._FRIENDS:
+            raise ValueError(fn)
+        if fn != "ping":
+            self._push_if_dirty()  # the server reads the feature switch and the statistics from the synced rows
+        return self._friends_rpc(cloud, fn, args or {})
+
+    def _friends_rpc(self, cloud, fn: str, args: dict):
+        import json
+
+        out = cloud._http("POST", f"/rest/v1/rpc/friends_{fn}", args, self._cloud().token())
+        return json.loads(out) if isinstance(out, bytes) and out else out or None  # _http leaves a plain "uuid" as bytes
+
+    def share_deck(self, friend_id: str, deck_id: int) -> int:
+        """Send a one-time copy of a deck with its subdecks and media to a friend. Returns the number of cards."""
+        import tempfile
+
+        from . import cloud
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path, name, cards, guids = self._clean_copy(deck_id, Path(tmp))
+            if path.stat().st_size > 50 * 1024 * 1024:  # the bucket's limit
+                raise ValueError("Dieser Stapel ist zu groß zum Verschicken (höchstens 50 MB mit Bildern).")
+            send = self._friends_rpc(cloud, "send", {"p_id": friend_id, "p_name": name, "p_cards": cards, "p_guids": guids})
+            cloud._http("POST", f"/storage/v1/object/shares/{send}.apkg", path.read_bytes(), self._cloud().token(),
+                        {"Content-Type": "application/octet-stream"})
+            self._friends_rpc(cloud, "sent", {"p_send": send})
+        return cards
+
+    @_locked
+    def _clean_copy(self, deck_id: int, tmp: Path) -> tuple[Path, str, int, list[str]]:
+        """The deck as .apkg without progress, options, report and inbox tags. The tags are taken off in a temporary
+        collection, never in the user's own."""
+        deck = self._col.decks.get(deck_id, default=False)
+        if not deck or deck["dyn"]:
+            raise ValueError("Dieser Stapel lässt sich nicht verschicken.")
+        raw, out = tmp / "raw.apkg", tmp / "deck.apkg"
+        self.export_deck(str(raw), deck_id, scheduling=False)
+        copy = Collection(str(tmp / "copy.anki2"))
+        try:
+            copy.import_anki_package(ImportAnkiPackageRequest(package_path=str(raw), options=ImportAnkiPackageOptions()))
+            private = [t for t in copy.tags.all() if t == self._INBOX_TAG or t.lower().startswith(self.REPORT.lower())]
+            if private:
+                copy.tags.remove(" ".join(private))
+            copy.export_anki_package(out_path=str(out), limit=None, options=ExportAnkiPackageOptions(
+                with_scheduling=False, with_deck_configs=False, with_media=True, legacy=False))
+            return out, deck["name"].split("::")[-1], copy.card_count(), copy.db.list("select guid from notes")
+        finally:
+            copy.close()
+
+    def take_deck(self, send_id: str) -> str:
+        """Add a deck a friend sent: only new cards, nothing of one's own is overwritten."""
+        import tempfile
+
+        from . import cloud
+
+        if not re.fullmatch(r"[0-9a-f-]{36}", send_id):
+            raise ValueError(send_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "deck.apkg"
+            path.write_bytes(cloud._http("GET", f"/storage/v1/object/authenticated/shares/{send_id}.apkg", token=self._cloud().token()))
+            with self._lock:
+                log = self._col.import_anki_package(ImportAnkiPackageRequest(package_path=str(path), options=ImportAnkiPackageOptions(
+                    update_notes=_NEVER, update_notetypes=_NEVER))).log
+        self._friends_rpc(cloud, "answer_deck", {"p_send": send_id, "p_accept": True})
+        try:
+            cloud._http("DELETE", f"/storage/v1/object/shares/{send_id}.apkg", token=self._cloud().token())
+        except cloud.CloudError:
+            pass  # web-api/reminders.py clears leftovers
+        return f"{len(log.new)} neue Notizen übernommen"
+
     # ---------- studying ----------
 
     def _render(self, card, side: str, autoplay: bool = True) -> str:
@@ -992,7 +1074,7 @@ class Core:
     # keys keep the old "betteranki." prefix: renaming them would drop settings and exam dates from existing collections
 
     _FEATURES = {"exams": False, "plan": False, "weak": False, "inbox": True, "hard_wrong": False, "pomodoro": False,
-                 "reminder": False}
+                 "reminder": False, "friends": False}
     _POMODORO = {"focus": 25, "short": 5, "long": 15, "every": 4}  # minutes; "every": a long break after n rounds
 
     @_locked

@@ -150,13 +150,44 @@ def tick(now_utc: datetime.datetime | None = None) -> int:
     return sent
 
 
+def clear_shares(now_utc: datetime.datetime | None = None) -> int:
+    """Decks sent to friends (*_friends.sql): unanswered ones expire after 30 days, broken uploads after a day, and
+    every file nobody can still take goes (answered, expired, friendship ended). Returns how many files went."""
+    now_utc = now_utc or datetime.datetime.now(datetime.timezone.utc)
+    for status, days in (("new", 30), ("uploading", 1)):
+        _rest("DELETE", "/rest/v1/deck_sends?" + _q(status=f"eq.{status}", created=f"lt.{(now_utc - datetime.timedelta(days=days)).isoformat()}"))
+    # files first, rows second: a deck sent in between has its row and stays
+    files, page = [], None
+    while page is None or len(page) == 1000:
+        page = _rest("POST", "/storage/v1/object/list/shares", {"prefix": "", "limit": 1000, "offset": len(files)})
+        files += [f["name"] for f in page]
+    gone = []
+    for i in range(0, len(files), 100):
+        ids = ",".join(f.removesuffix(".apkg") for f in files[i:i + 100])
+        live = {r["id"] for r in _rest("GET", "/rest/v1/deck_sends?" + _q(select="id", id=f"in.({ids})", status="in.(new,uploading)"))}
+        gone += [f for f in files[i:i + 100] if f.removesuffix(".apkg") not in live]
+    if gone:
+        _rest("DELETE", "/storage/v1/object/shares", {"prefixes": gone})
+    return len(gone)
+
+
 def loop():
-    if not (SERVICE and VAPID_KEY):
-        print("reminders: SUPABASE_SERVICE_KEY or VAPID_PRIVATE_KEY missing, web reminders are off")
+    if not SERVICE:
+        print("reminders: SUPABASE_SERVICE_KEY missing, web reminders and the clean-up of sent decks are off")
         return
+    if not VAPID_KEY:
+        print("reminders: VAPID_PRIVATE_KEY missing, web reminders are off")
+    cleared = 0.0
     while True:
         try:
-            tick()
+            if VAPID_KEY:
+                tick()
+        except Exception:
+            traceback.print_exc()
+        try:
+            if time.time() - cleared > 3600:
+                cleared = time.time()
+                clear_shares()
         except Exception:
             traceback.print_exc()
         time.sleep(60 - time.time() % 60 + 1)  # just after each full minute

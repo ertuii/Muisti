@@ -1,5 +1,3 @@
-import { api } from './api.js'
-
 // 'system' | 'light' | 'dark' -> data-theme on <html>, which app.css and the card frame read.
 const media = matchMedia('(prefers-color-scheme: dark)')
 let choice = 'system'
@@ -11,4 +9,3 @@ export function applyTheme(t = choice) {
 
 media.addEventListener('change', () => applyTheme())
 applyTheme()
-api.theme().then(applyTheme)

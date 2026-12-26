@@ -1,5 +1,5 @@
 <script>
-  import { CalendarDays, Plus, Search, Download, ChartColumn, Shapes, Settings as Gear, Inbox as InboxIcon, GraduationCap, Ellipsis, RefreshCw } from '@lucide/svelte'
+  import { CalendarDays, Plus, Search, Download, ChartColumn, Shapes, Settings as Gear, Inbox as InboxIcon, GraduationCap, Ellipsis, RefreshCw, Users } from '@lucide/svelte'
   import { api, flatten, total, web } from './lib/api.js'
   import { t, tmsg } from './lib/i18n.js'
   import Today from './lib/Today.svelte'
@@ -13,6 +13,8 @@
   import ImportDialog from './lib/ImportDialog.svelte'
   import Inbox from './lib/Inbox.svelte'
   import Exams from './lib/Exams.svelte'
+  import Friends from './lib/Friends.svelte'
+  import { pendingInvite } from './lib/friends.js'
   import Onboarding from './lib/Onboarding.svelte'
 
   const mac = new URLSearchParams(location.search).has('mac') // title bar hidden, see app.py
@@ -140,6 +142,23 @@
     if (name === 'today') refresh()
   }
 
+  // Zusatzfunktion "Freunde": a sign of life every minute while the window is visible, and who else is there
+  let friends = $state({ online: [], incoming: 0 })
+  async function pingFriends() {
+    if (!overview?.features.friends || !linked || document.visibilityState !== 'visible') return
+    try {
+      friends = await api.friends('ping', { p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    } catch (e) {
+      friends = { ...friends, online: [] } // offline: nobody is known to be there
+      console.warn('friends', e)
+    }
+  }
+  const friendsOn = $derived(!!overview?.features.friends && linked)
+  $effect(() => { if (friendsOn) pingFriends() })
+  setInterval(pingFriends, 60 * 1000)
+  document.addEventListener('visibilitychange', pingFriends)
+  if (web && pendingInvite()) view = { name: 'friends' } // opened with an invite link (main.js)
+
   refresh()
   // Muisti account: on start and every 5 minutes, but never in the middle of a study session
   async function cloudSync() {
@@ -182,6 +201,11 @@
       {#if overview?.features.exams}
         <button class="nav extra" data-tour="exams" class:on={view.name === 'exams'} onclick={() => go('exams')}><GraduationCap size={17} />{t('Prüfungen')}</button>
       {/if}
+      {#if overview?.features.friends || view.name === 'friends'}
+        <button class="nav extra" class:on={view.name === 'friends'} onclick={() => go('friends')}>
+          <Users size={17} />{t('Freunde')}<span class="count num badge">{friends.incoming || ''}</span>
+        </button>
+      {/if}
       {#if overview?.inbox || view.name === 'inbox'}
         <button class="nav extra" class:on={view.name === 'inbox'} onclick={() => go('inbox')}>
           <InboxIcon size={17} />{t('Eingang')}<span class="count num badge">{overview?.inbox || ''}</span>
@@ -215,12 +239,13 @@
     <button class="nav foot" data-tour="settings" class:on={view.name === 'settings'} onclick={() => go('settings')}><Gear size={17} />{t('Einstellungen')}</button>
     <button class="nav foot" onclick={importFile}><Download size={17} />{t('Importieren')}</button>
     <!-- phones: the tab bar holds five; the rest sits behind "Mehr" -->
-    <button class="nav more" data-tour="more" popovertarget="more" class:on={['exams', 'inbox', 'notetypes', 'settings'].includes(view.name)}>
-      <Ellipsis size={17} />{t('Mehr')}{#if overview?.inbox}<span class="count num badge">{overview.inbox}</span>{/if}
+    <button class="nav more" data-tour="more" popovertarget="more" class:on={['exams', 'friends', 'inbox', 'notetypes', 'settings'].includes(view.name)}>
+      <Ellipsis size={17} />{t('Mehr')}{#if overview?.inbox || friends.incoming}<span class="count num badge">{(overview?.inbox || 0) + friends.incoming}</span>{/if}
     </button>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div id="more" popover class="menu" onclick={(e) => e.currentTarget.hidePopover()}>
       {#if overview?.features.exams}<button class="plain" onclick={() => go('exams')}><GraduationCap size={18} />{t('Prüfungen')}</button>{/if}
+      {#if overview?.features.friends}<button class="plain" onclick={() => go('friends')}><Users size={18} />{t('Freunde')}{#if friends.incoming}<span class="count num badge">{friends.incoming}</span>{/if}</button>{/if}
       {#if overview?.inbox}<button class="plain" onclick={() => go('inbox')}><InboxIcon size={18} />{t('Eingang')}<span class="count num badge">{overview.inbox}</span></button>{/if}
       <button class="plain" onclick={() => go('notetypes')}><Shapes size={18} />{t('Notiztypen')}</button>
       <button class="plain" onclick={() => go('settings')}><Gear size={18} />{t('Einstellungen')}</button>
@@ -231,7 +256,7 @@
 
   <main>
     {#if view.name === 'today'}
-      <Today {decks} {flat} {overview} {run} {notify} onPlan={studyPlan} onInbox={() => go('inbox')} onOptions={(d) => go('options', { deckId: d.id })} onPrelearn={prelearn} onStudy={(d) => go('study', { deckId: d.id, deckName: d.name })} onAdd={() => go('add')} />
+      <Today {decks} {flat} {overview} {run} {notify} onPlan={studyPlan} onInbox={() => go('inbox')} onFriends={linked ? () => go('friends') : null} onOptions={(d) => go('options', { deckId: d.id })} onPrelearn={prelearn} onStudy={(d) => go('study', { deckId: d.id, deckName: d.name })} onAdd={() => go('add')} />
     {:else if view.name === 'study'}
       <Study deckId={view.deckId} deckName={view.deckName} temporary={view.temporary} practice={view.practice} plan={view.plan} minutes={view.minutes} pomodoro={overview?.features.pomodoro} {flat} {notify} onExit={() => go('today')} onOptions={(id) => go('options', { deckId: id })} />
     {:else if view.name === 'add'}
@@ -244,6 +269,8 @@
       <Settings {notify} {refresh} {checkUpdate} onTour={() => { go('today'); onboarding = 'tour' }} />
     {:else if view.name === 'exams' && overview}
       <Exams {flat} {overview} {run} {notify} onReview={reviewWeak} />
+    {:else if view.name === 'friends' && overview}
+      <Friends {flat} {linked} enabled={overview.features.friends} online={friends.online} {notify} {refresh} onPing={pingFriends} onSettings={() => go('settings')} />
     {:else if view.name === 'inbox'}
       <Inbox {flat} {notify} {refresh} />
     {:else if view.name === 'stats'}

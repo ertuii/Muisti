@@ -30,6 +30,10 @@
   --s-relearn: #eda100;
   --s-muted: #c6c2b9;
 
+  /* comparing with a friend: always me = blue, the friend = ochre (validated like the series above) */
+  --p-me: #2f6fe0;
+  --p-them: #b87900;
+
   --warn-bg: #fbefd0;
   --warn-ink: #7a5600;
   --heat-1: #d3e1f8;
@@ -67,6 +71,8 @@
   --s-mature: #008300;
   --s-relearn: #c98500;
   --s-muted: #44454b;
+  --p-me: #3987e5;
+  --p-them: #c98500;
   --warn-bg: #3a2f12;
   --warn-ink: #f2cf74;
   --heat-1: #24344f;

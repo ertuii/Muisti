@@ -34,7 +34,7 @@ ALLOWED = {
     "create_filtered_deck", "rebuild_filtered_deck", "empty_filtered_deck", "prelearn", "study_more", "end_prelearn", "practice",
     "notetype", "save_notetype", "add_notetype", "delete_notetype", "preview_template", "note_types",
     "inspect_import", "import_file", "export_deck", "export_collection", "search", "apply_exam_pace",
-    "exam_forecast", "review_weak",
+    "exam_forecast", "review_weak", "share_deck", "take_deck",
 }
 # what Claude may run here through the connector (connector.py): the desktop MCP tools that touch no local files
 MCP_ALLOWED = {
@@ -71,6 +71,7 @@ class Entry:
         folder.mkdir(parents=True)
         self.core = Core(str(folder / "collection.anki2"))
         self.account = TokenAccount(uid)
+        self.core._cloud = lambda: self.account  # share_deck and take_deck act as the user of the request
         self.lock = threading.Lock()
         self.used = time.time()
 
@@ -141,7 +142,8 @@ MEDIA_REF = re.compile(r"""(?:src=["']([^"']+)["'])|\[sound:([^\]]+)\]""")
 def fetch_media_for(core: Core, token: str, uid: str, deck_id: int | None):
     """An export with media needs the files of the exported notes, which a worker copy doesn't keep."""
     col = core._col
-    nids = col.find_notes(f"did:{deck_id}" if deck_id else "")
+    # did: matches one deck without its subdecks
+    nids = col.find_notes("did:" + ",".join(map(str, col.decks.deck_and_child_ids(deck_id))) if deck_id else "")
     folder = Path(core.media_dir())
     names = set()
     for nid in nids:
@@ -184,6 +186,8 @@ def run(token: str, method: str, args: list | dict, allowed: set[str] = ALLOWED)
                         uploads.append(name)
             if method == "export_deck" or method == "export_collection":
                 fetch_media_for(e.core, token, uid, args[1] if method == "export_deck" and len(args) > 1 else None)
+            if method == "share_deck":
+                fetch_media_for(e.core, token, uid, int(args[1]))
             media_before = set(os.listdir(e.core.media_dir()))
             result = getattr(e.core, method)(**args) if isinstance(args, dict) else getattr(e.core, method)(*args)
             upload_new_media(e.core, token, uid, media_before)
