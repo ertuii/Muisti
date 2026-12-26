@@ -21,7 +21,7 @@ export function codeOf(text) {
   return c.length === 12 ? c : null
 }
 export const inviteLink = (code) => `https://app.muisti.de/#verbinden=${code}`
-export const grouped = (code) => code.match(/.{1,4}/g).join('-')
+export const grouped = (code) => code.match(/.{1,4}/g).join('\u2011') // no line break inside; codeOf ignores the dashes
 
 /** Web, on start: an invite link leaves the address bar (history, screenshots) and waits for the page "Freunde". */
 export function stashInvite() {

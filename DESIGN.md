@@ -60,6 +60,8 @@ Controls 8px, study card 14px top corners, deck chips 3px squares, warning pills
 ## Components
 ### Semester strip (signature)
 One cell per day: past cells in three heat steps of blue by reviews done, today outlined in ink, future cells dashed (solid outline when reviews are forecast). Hover lifts a cell and the title reads the day. Narrow windows drop old days, never shrink cells below ~6px.
+### Friends: planner and mirror
+People are data too: I am always blue, each friend keeps one of three pens (`--p-0…2`). The page "Freunde" is one shared planner, a lane per person, a cell per day, shaded against that person's own best day. Comparisons mirror two people on one axis: me above (or left of) the line, the friend below (or right), same scale. Never two separate charts for two people.
 ### Buttons
 Primary ink-filled; ghost hairline; plain text-only for tertiary actions. Shortcut hints as `kbd`.
 ### Inputs

@@ -30,9 +30,11 @@
   --s-relearn: #eda100;
   --s-muted: #c6c2b9;
 
-  /* comparing with a friend: always me = blue, the friend = ochre (validated like the series above) */
+  /* friends: I am always blue, every friend has one of three pens (each validated against blue like the series above) */
   --p-me: #2f6fe0;
-  --p-them: #b87900;
+  --p-0: #b87900;
+  --p-1: #d6407f;
+  --p-2: #1e9452;
 
   --warn-bg: #fbefd0;
   --warn-ink: #7a5600;
@@ -72,7 +74,9 @@
   --s-relearn: #c98500;
   --s-muted: #44454b;
   --p-me: #3987e5;
-  --p-them: #c98500;
+  --p-0: #c98500;
+  --p-1: #d95a92;
+  --p-2: #2f9e66;
   --warn-bg: #3a2f12;
   --warn-ink: #f2cf74;
   --heat-1: #24344f;

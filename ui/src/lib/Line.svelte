@@ -1,6 +1,6 @@
 <script>
   // A percentage over time as a line in plain SVG; null = no value there (a gap). Hover shows the nearest point.
-  let { values, labels, tickEvery = 1, height = 150, tip, title, color = 'var(--heat-3)', floor = 100 } = $props() // floor: lowest value of a second chart with the same scale
+  let { values, labels, tickEvery = 1, height = 150, tip, title, color = 'var(--heat-3)', other = null, otherColor = null } = $props() // other: a second person's line
 
   let width = $state(600)
   let hover = $state(null)
@@ -10,12 +10,13 @@
   const PAD_B = 22
   const TOP = 8
   const plotH = $derived(height - PAD_B)
-  const known = $derived(values.filter((v) => v != null))
-  const min = $derived(Math.max(0, Math.min(80, Math.floor((Math.min(floor, ...known) - 5) / 10) * 10))) // not from 0: the changes are what counts
+  const known = $derived([...values, ...(other ?? [])].filter((v) => v != null))
+  const lines = $derived([[values, color], ...(other ? [[other, otherColor]] : [])])
+  const min = $derived(Math.max(0, Math.min(80, Math.floor((Math.min(100, ...known) - 5) / 10) * 10))) // not from 0: the changes are what counts
   const x = $derived((i) => PAD_L + (i * (width - PAD_L - PAD_R)) / Math.max(1, values.length - 1))
   const y = $derived((v) => TOP + ((100 - v) / (100 - min)) * (plotH - TOP))
-  const path = $derived(values.map((v, i) => (v == null ? '' : `${values[i - 1] == null ? 'M' : 'L'}${x(i)},${y(v)}`)).join(''))
-  const last = $derived(values.findLastIndex((v) => v != null))
+  const path = (vs) => vs.map((v, i) => (v == null ? '' : `${vs[i - 1] == null ? 'M' : 'L'}${x(i)},${y(v)}`)).join('')
+  const last = (vs) => vs.findLastIndex((v) => v != null)
 
   function move(e) {
     const px = e.clientX - e.currentTarget.getBoundingClientRect().left
@@ -24,7 +25,7 @@
   }
 </script>
 
-<div class="chart" style:--line={color} bind:clientWidth={width}>
+<div class="chart" bind:clientWidth={width}>
   <svg {width} {height} role="img" aria-label={title} onpointermove={move} onpointerdown={move} onpointerleave={() => (hover = null)}>
     <rect {width} {height} fill="transparent" />
     {#each [100, (100 + min) / 2, min] as v}
@@ -35,25 +36,27 @@
       {#if (values.length - 1 - i) % tickEvery === 0 && x(i) > PAD_L + 14}<text class="tick" x={Math.min(x(i), width - 18)} y={height - 6} text-anchor="middle">{l}</text>{/if}
     {/each}
     {#if hover != null}<line class="cross" x1={x(hover)} x2={x(hover)} y1={TOP} y2={plotH} />{/if}
-    <path d={path} />
-    {#each values as v, i}
-      <!-- the latest point, the hovered one, and points without neighbours, which the line alone would not show -->
-      {#if v != null && (i === last || i === hover || (values[i - 1] == null && values[i + 1] == null))}
-        <circle cx={x(i)} cy={y(v)} r="4" />
-      {/if}
+    {#each lines as [vs, stroke]}
+      <path d={path(vs)} {stroke} />
+      {#each vs as v, i}
+        <!-- the latest point, the hovered one, and points without neighbours, which the line alone would not show -->
+        {#if v != null && (i === last(vs) || i === hover || (vs[i - 1] == null && vs[i + 1] == null))}
+          <circle cx={x(i)} cy={y(v)} r="4" fill={stroke} />
+        {/if}
+      {/each}
     {/each}
   </svg>
   {#if hover != null}
-    {@const lines = tip(hover)}
-    <div class="tip" style:left="{Math.max(80, Math.min(x(hover), width - 80))}px"><b>{lines[0]}</b>{#each lines.slice(1) as l}<br />{l}{/each}</div>
+    {@const text = tip(hover)}
+    <div class="tip" style:left="{Math.max(80, Math.min(x(hover), width - 80))}px"><b>{text[0]}</b>{#each text.slice(1) as l}<br />{l}{/each}</div>
   {/if}
 </div>
 
 <style>
   .chart { position: relative; margin-bottom: 10px; }
   svg { display: block; overflow: visible; touch-action: pan-y; }
-  path { fill: none; stroke: var(--line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-  circle { fill: var(--line); stroke: var(--paper); stroke-width: 2; }
+  path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  circle { stroke: var(--paper); stroke-width: 2; }
   .grid { stroke: var(--rule); stroke-dasharray: 2 3; }
   .base { stroke: var(--rule-2); }
   .cross { stroke: var(--ink-3); }

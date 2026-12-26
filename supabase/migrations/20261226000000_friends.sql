@@ -244,7 +244,7 @@ end $$;
 
 -- ---------- what the apps call ----------
 
--- Everything the page "Freunde" lists. `me` and each friend carry the last 7 days' activity.
+-- Everything the page "Freunde" lists. `me` and each friend carry eight weeks of activity.
 create function public.friends_state() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.friends_me();
@@ -252,14 +252,14 @@ begin
   return jsonb_build_object(
     'profile', (select jsonb_build_object('name', name, 'shares', shares, 'hidden_decks', hidden_decks)
                 from public.friend_profiles where user_id = me),
-    'me', (select public.friends_stats(me, 7, '{activity}') from public.friend_profiles where user_id = me),
+    'me', (select public.friends_stats(me, 56, '{activity}') from public.friend_profiles where user_id = me),
     'invites', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'expires', expires) order by expires)
                          from public.friend_invites where user_id = me and expires > now()), '[]'),
     'friends', coalesce((
       select jsonb_agg(jsonb_build_object('id', f.id, 'name', p.name, 'since', f.created,
           'muted', case when f.a = me then f.a_mute else f.b_mute end,
           'online', 'online' = any(m.fields) and coalesce(p.seen > now() - interval '130 seconds', false))
-        || case when 'activity' = any(m.fields) then public.friends_stats(p.user_id, 7, '{activity}') else '{}' end
+        || case when 'activity' = any(m.fields) then public.friends_stats(p.user_id, 56, '{activity}') else '{}' end
         order by lower(p.name), f.id)
       from public.friendships f
       join public.friend_profiles p on p.user_id = case when f.a = me then f.b else f.a end

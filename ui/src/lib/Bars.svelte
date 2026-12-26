@@ -2,7 +2,7 @@
   // Vertical (stacked) bar chart in plain SVG with a hover tooltip per column.
   import { lang, t } from './i18n.js'
 
-  let { rows, series, labels, tickEvery = 1, height = 160, tip, legend = series.length > 1, top = 1, name = undefined, unit = '' } = $props() // top: at least this high, so two charts share a scale
+  let { rows, series, labels, tickEvery = 1, height = 160, tip, legend = series.length > 1 } = $props()
 
   let width = $state(600)
   let hover = $state(null)
@@ -11,7 +11,7 @@
   const PAD_B = 22
   const plotH = $derived(height - PAD_B)
   const total = (r) => series.reduce((s, x) => s + (r[x.key] ?? 0), 0)
-  const max = $derived(Math.max(top, ...rows.map(total)))
+  const max = $derived(Math.max(1, ...rows.map(total)))
   const gap = $derived(rows.length > 60 ? 1 : 2)
   const barW = $derived(Math.max(1, (width - PAD_L - gap * (rows.length - 1)) / rows.length))
   const x = (i) => PAD_L + i * (barW + gap)
@@ -36,11 +36,11 @@
       {#each series as s}<span><i style:background={s.color}></i>{s.label}</span>{/each}
     </div>
   {/if}
-  <svg {width} {height} role="img" aria-label={name ?? t('Balkendiagramm')}>
+  <svg {width} {height} role="img" aria-label={t('Balkendiagramm')}>
     <line class="grid" x1={PAD_L} x2={width} y1={plotH - h(max / 2)} y2={plotH - h(max / 2)} />
     <line class="grid" x1={PAD_L} x2={width} y1={plotH - h(max)} y2={plotH - h(max)} />
-    <text class="tick" x={PAD_L - 6} y={plotH - h(max) + 4} text-anchor="end">{tickLabel(max)}{unit}</text>
-    <text class="tick" x={PAD_L - 6} y={plotH - h(max / 2) + 4} text-anchor="end">{tickLabel(max / 2)}{unit}</text>
+    <text class="tick" x={PAD_L - 6} y={plotH - h(max) + 4} text-anchor="end">{tickLabel(max)}</text>
+    <text class="tick" x={PAD_L - 6} y={plotH - h(max / 2) + 4} text-anchor="end">{tickLabel(max / 2)}</text>
     {#each rows as r, i}
       <g class:dim={hover != null && hover !== i}>
         {#each segs(r) as s}
