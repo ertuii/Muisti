@@ -35,7 +35,8 @@ export const EXTRAS = [
   { key: 'weak', name: 'Schwachstellen', hint: 'In der Statistik sehen, bei welchen Themen und Stapeln du am meisten vergisst, und gezielt üben.' },
   { key: 'inbox', name: 'Karten von Claude erst prüfen', hint: 'Neue Karten von Claude warten im Eingang, bis du sie übernimmst. Ausgeschaltet werden sie sofort gelernt.' },
   { key: 'pomodoro', name: 'Pomodoro-Timer', hint: 'Beim Lernen über das Uhr-Symbol starten: lernen, dann Pause. Die Dauern stellst du in den Einstellungen ein.' },
-  { key: 'reminder', name: 'Lern-Erinnerung', hint: 'Erinnert dich täglich ans Lernen und zeigt am App-Symbol, wie viele Karten noch offen sind.' },
+  { key: 'reminder', name: 'Lern-Erinnerung', hint: 'Erinnert dich an deinen Lerntagen und zeigt am App-Symbol, wie viele Karten noch offen sind.' },
+  { key: 'goal', name: 'Tagesziel', hint: 'So viele Karten oder Minuten nimmst du dir pro Tag vor. Die Heute-Seite zeigt, wie weit du bist.' },
   { key: 'friends', name: 'Freunde', hint: 'Mit einem Einladungslink verbinden, Statistiken vergleichen und Stapel verschicken. Du bestimmst, was Freunde sehen. Braucht ein Muisti-Konto.' },
 ]
 

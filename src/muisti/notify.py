@@ -6,6 +6,7 @@
   which counts the due cards and shows a notification. Everything here fails quietly: a reminder never breaks the app.
 """
 
+import datetime
 import json
 import os
 import plistlib
@@ -350,13 +351,13 @@ def _rpc(method: str):
     return body["result"]
 
 
-def due_now(sync: bool = True) -> tuple[int, str | None, bool] | None:
-    """(due cards, language, badge on), or None when the reminder is switched off.
+def due_now(sync: bool = True) -> tuple[int, str | None, bool, list[int]] | None:
+    """(due cards, language, badge on, weekdays), or None when the reminder is switched off.
     With the app closed this opens the collection, which Anki locks: an app started meanwhile retries (app.py).
     `sync` only for the daily reminder; the half-hourly badge job counts what's here and is done in a moment."""
     ov = _rpc("overview")
     if ov is not None:
-        lang, badge = _rpc("language"), _rpc("reminder")["badge"]
+        lang, r = _rpc("language"), _rpc("reminder")
     else:
         from .core import Core
 
@@ -368,12 +369,12 @@ def due_now(sync: bool = True) -> tuple[int, str | None, bool] | None:
                 except Exception:
                     pass  # offline: count what's here
             ov = core.overview()
-            lang, badge = core.language(), core.reminder()["badge"]
+            lang, r = core.language(), core.reminder()
         finally:
             core._close()
     if not ov["features"].get("reminder"):
         return None
-    return ov["due"], lang, badge
+    return ov["due"], lang, r["badge"], r["days"]
 
 
 def remind() -> None:
@@ -387,8 +388,8 @@ def remind() -> None:
         if sys.platform == "darwin":
             _badge_mac(0)
         return
-    n, lang, badge = got
-    if n:
+    n, lang, badge, days = got
+    if n and datetime.date.today().weekday() in days:  # the job itself runs daily
         show(*message(n, lang))
     if sys.platform == "darwin":
         _badge_mac(n if badge else 0)

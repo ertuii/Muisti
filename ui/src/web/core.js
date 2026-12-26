@@ -2,7 +2,7 @@
 // work unchanged. Data lives in db.js (Supabase rows mirrored in memory). Everything frequent runs here;
 // rarer actions that need Anki's own engine (statistics, deck options, note types, import/export, …) go to the
 // worker (web-api/worker.py), which runs core.py itself: api.js sends every method this file lacks there.
-import { S, write, pull, flush, save, sb, mediaUrls, uploadMedia, unsynced, userId, storageKey } from './db.js'
+import { forget, S, write, pull, flush, save, sb, mediaUrls, uploadMedia, unsynced, userId, storageKey } from './db.js'
 import { renderCard, stripHtml, clozeNumbers, clozeTexts, compareAnswer } from './render.js'
 import { timing, limits, queue, dueSecs, newOrderFor, outcomes, label, revlogFor, isLeech, setDue } from './sched.js'
 import { search as runSearch } from './search.js'
@@ -10,7 +10,7 @@ import { lang, t as tr } from '../lib/i18n.js'
 import { reasonOf, withoutReport } from '../lib/tags.js'
 
 const INBOX_TAG = 'Claude-Eingang'
-const FEATURES = { exams: false, plan: false, weak: false, inbox: true, hard_wrong: false, pomodoro: false, reminder: false, friends: false }
+const FEATURES = { exams: false, plan: false, weak: false, inbox: true, hard_wrong: false, pomodoro: false, reminder: false, goal: false, friends: false }
 const EXAMS = 'betteranki.exams' // {deck_id: "YYYY-MM-DD"}, same key as the desktop
 const EXAM_BUFFER = 'muisti.examBuffer' // days before the exam by which every new card is learned; null = automatic
 const EXAM_AUTO = 'muisti.examAuto' // ids of decks whose new-cards limit follows the pace of their exam
@@ -566,6 +566,7 @@ export function overview(past_days = 126, future_days = 28) {
     due: dueToday(open), minutes: Math.round(secs / 60), streak,
     retention: total ? Math.round((100 * passed) / total) : null, past, future, overdue: overdue(tm),
     features: features_, exams: features_.exams ? exam_plan() : [], exam_buffer: cfg(EXAM_BUFFER, null), inbox: inbox_count(),
+    goal: features_.goal ? goalToday(tm) : null,
     // nothing chosen and nothing learned yet: the UI asks for the extras and offers the tour
     first_run: !S.config.has('betteranki.features') && !S.cards.size,
   }
@@ -590,12 +591,35 @@ export function set_pomodoro(p) {
   }
   setCfg('betteranki.pomodoro', out)
 }
-const REMINDER = { time: '18:00', badge: true } // same as core.py
+const CARD_VIEW = { size: 100, left: 'again', right: 'good' } // same as core.py
+const SWIPES = ['off', 'again', 'hard', 'good', 'easy', 'bury']
+export const card_view = () => ({ ...CARD_VIEW, ...cfg('muisti.cardView', {}) })
+export function set_card_view(v) {
+  const { size, left, right } = { ...CARD_VIEW, ...v }
+  if (!(size >= 50 && size <= 200) || !SWIPES.includes(left) || !SWIPES.includes(right)) throw new Error(JSON.stringify(v))
+  setCfg('muisti.cardView', { size: Math.round(size), left, right })
+}
+const GOAL = { kind: 'cards', n: 50 } // same as core.py
+export const goal = () => ({ ...GOAL, ...cfg('muisti.goal', {}) })
+export function set_goal(g) {
+  const n = Math.round(Number(g.n))
+  if (!['cards', 'minutes'].includes(g.kind) || !(n >= 1 && n <= 9999)) throw new Error(JSON.stringify(g))
+  setCfg('muisti.goal', { kind: g.kind, n })
+}
+function goalToday(tm) {
+  let cards = 0, ms = 0
+  for (const r of S.revlog.values()) if (r.ease > 0 && r.id >= (tm.cutoff - 86400) * 1000) { cards++; ms += r.time }
+  const g = goal()
+  return { ...g, done: g.kind === 'cards' ? cards : Math.floor(ms / 60000) }
+}
+const REMINDER = { time: '18:00', badge: true, days: [0, 1, 2, 3, 4, 5, 6] } // same as core.py
 export const reminder = () => ({ ...REMINDER, ...cfg('muisti.reminder', {}) })
 export function set_reminder(r) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(r.time ?? REMINDER.time))
   if (!m || +m[1] > 23 || +m[2] > 59) throw new Error(`time: ${r.time}`)
-  setCfg('muisti.reminder', { time: `${m[1].padStart(2, '0')}:${m[2]}`, badge: !!(r.badge ?? true) })
+  const days = [...new Set(r.days ?? REMINDER.days)].sort()
+  if (!days.length || days.some((d) => !REMINDER.days.includes(d))) throw new Error(`days: ${days}`)
+  setCfg('muisti.reminder', { time: `${m[1].padStart(2, '0')}:${m[2]}`, badge: !!(r.badge ?? true), days })
 }
 export const language = () => cfg('betteranki.lang', null)
 export const set_language = (v) => (setCfg('betteranki.lang', v), save()) // Settings reloads right after
@@ -648,6 +672,25 @@ export async function change_password(password) {
 export async function cloud_logout() {
   await flush().catch(() => {})
   await sb.auth.signOut()
+  location.reload()
+}
+/** The account with everything stored online, as cloud.py Account.delete: check, files, then the account itself. */
+export async function cloud_delete_account() {
+  const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data }
+  ok(await sb.rpc('delete_account', { p_confirm: false }))
+  await worker('forget')
+  const media = sb.storage.from('media')
+  for (const folder of [userId(), `${userId()}/_tmp`]) {
+    for (;;) {
+      const files = ok(await media.list(folder, { limit: 1000 })).filter((f) => f.id)
+      if (!files.length) break
+      if (!ok(await media.remove(files.map((f) => `${folder}/${f.name}`))).length)
+        throw new Error('Die Dateien des Kontos ließen sich nicht löschen. Bitte versuch es später noch einmal.')
+    }
+  }
+  ok(await sb.rpc('delete_account', { p_confirm: true }))
+  await forget()
+  await sb.auth.signOut({ scope: 'local' }).catch(() => {})
   location.reload()
 }
 

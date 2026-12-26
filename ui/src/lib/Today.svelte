@@ -1,6 +1,7 @@
 <script>
   import { Archive, ChevronRight, Ellipsis, GripVertical } from '@lucide/svelte'
   import { api, PASTELS, total, web } from './api.js'
+  import Meter from './Meter.svelte'
   import Strip from './Strip.svelte'
   import AnkiMigration from './AnkiMigration.svelte'
   import SendDeck from './SendDeck.svelte'
@@ -179,6 +180,14 @@
     <div class="notice">
       <span><b>{t(overview.inbox === 1 ? '{n} Notiz von Claude' : '{n} Notizen von Claude', { n: overview.inbox })}</b> {overview.inbox === 1 ? t('wartet im Eingang darauf, dass du sie durchsiehst.') : t('warten im Eingang darauf, dass du sie durchsiehst.')}</span>
       <button class="ghost sm" onclick={onInbox}>{t('Ansehen')}</button>
+    </div>
+  {/if}
+
+  {#if overview?.goal}
+    {@const g = overview.goal}
+    <div class="notice goal">
+      <span><b>{t('Tagesziel')}</b> <span class="muted num">{g.kind === 'cards' ? t('{done} von {n} Karten', g) : t('{done} von {n} Minuten', g)}{g.done >= g.n ? ` – ${t('geschafft')}` : ''}</span></span>
+      <Meter value={Math.min(100, (100 * g.done) / g.n)} />
     </div>
   {/if}
 
@@ -407,6 +416,7 @@
   .fbar { display: flex; justify-content: flex-end; gap: 8px; }
   .new-deck input { width: 360px; }
   .notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 12px 16px; border-radius: 12px; background: var(--paper-2); font-size: 14px; max-width: 860px; }
+  .notice.goal :global(.meter) { flex: 1 1 200px; max-width: 360px; }
   .notice .row { display: flex; gap: 8px; align-items: center; }
   .notice select { width: auto; }
   @media (max-width: 720px) {

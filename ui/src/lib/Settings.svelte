@@ -1,5 +1,5 @@
 <script>
-  import { Bell, Copy, GraduationCap, Inbox, Keyboard, ListChecks, Target, Timer, Users } from '@lucide/svelte'
+  import { Bell, Copy, GraduationCap, Inbox, Keyboard, ListChecks, Target, Timer, Trophy, Users } from '@lucide/svelte'
   import { api, web, EXTRAS as ALL_EXTRAS } from './api.js'
   import AnkiMigration from './AnkiMigration.svelte'
   import { applyTheme } from './theme.js'
@@ -105,6 +105,19 @@
     }
   }
 
+  let view = $state(null) // core.card_view: size of the cards, what swipes do
+  const SIZES = [[85, t('Klein')], [100, t('Normal')], [125, t('Groß')], [150, t('Sehr groß')]]
+  const SWIPES = [['off', t('Nichts tun')], ['again', t('Nochmal')], ['hard', t('Schwer')], ['good', t('Gut')], ['easy', t('Einfach')], ['bury', t('Bis morgen zurückstellen')]]
+  async function saveView() {
+    try {
+      await api.set_card_view($state.snapshot(view))
+      notify(t('Gespeichert'))
+    } catch (e) {
+      fail(e)
+      view = await api.card_view()
+    }
+  }
+
   async function saveFeatures() {
     try {
       await api.save_features($state.snapshot(features))
@@ -128,7 +141,24 @@
       pomo = await api.pomodoro()
     }
   }
-  let rem = $state(null) // daily reminder: {time, badge}
+  let goal = $state(null) // daily goal: {kind, n}
+  async function saveGoal() {
+    try {
+      await api.set_goal($state.snapshot(goal))
+      await refresh()
+      notify(t('Gespeichert'))
+    } catch (e) {
+      fail(t('Bitte eine ganze Zahl im erlaubten Bereich eingeben.'))
+      goal = await api.goal()
+    }
+  }
+  // 0 = Monday, as core.reminder; 1 January 2024 was one
+  const DAYS = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, short: new Date(2024, 0, 1 + d).toLocaleDateString(lang, { weekday: 'short' }), long: new Date(2024, 0, 1 + d).toLocaleDateString(lang, { weekday: 'long' }) }))
+  function toggleDay(d) {
+    rem.days = rem.days.includes(d) ? rem.days.filter((x) => x !== d) : [...rem.days, d]
+    saveReminder()
+  }
+  let rem = $state(null) // daily reminder: {time, badge, days}
   let pushState = $state('') // web: '', 'ok', 'denied', 'unsupported', 'error'
   const push = web ? import('../web/push.js') : null
   async function toggleExtra(key) {
@@ -295,6 +325,22 @@
     }
   }
 
+  let deleting = $state(null) // "Konto löschen": the typed e-mail while the question is open
+  let deleteBusy = $state(false)
+  async function deleteAccount() {
+    deleteBusy = true
+    try {
+      await api.cloud_delete_account() // the web app reloads into the sign-in
+      deleting = null
+      notify(t('Konto gelöscht'))
+      await Promise.all([load(), refresh()])
+    } catch (e) {
+      fail(e)
+    } finally {
+      deleteBusy = false
+    }
+  }
+
   async function cloudLogout() {
     await api.cloud_logout()
     await load()
@@ -402,8 +448,10 @@
   api.features().then((f) => (features = f))
   api.pomodoro().then((p) => (pomo = p))
   api.reminder().then((r) => (rem = r))
+  api.goal().then((g) => (goal = g))
+  api.card_view().then((v) => (view = v))
 
-  const ICONS = { exams: GraduationCap, plan: ListChecks, weak: Target, inbox: Inbox, pomodoro: Timer, reminder: Bell, friends: Users }
+  const ICONS = { exams: GraduationCap, plan: ListChecks, weak: Target, inbox: Inbox, pomodoro: Timer, reminder: Bell, goal: Trophy, friends: Users }
   const EXTRAS = ALL_EXTRAS.map((x) => ({ ...x, name: t(x.name), hint: t(x.hint) }))
 </script>
 
@@ -440,15 +488,27 @@
   <div class="panel" role="tabpanel" id="set-general" aria-labelledby="tab-general" hidden={tab !== 'general'}>
   <section>
     <h2>{t('Darstellung')}</h2>
-    <div class="seg" role="radiogroup" aria-label={t('Farbschema')}>
-      {#each THEMES as th}
-        <button role="radio" aria-checked={theme === th.v} class:on={theme === th.v} onclick={() => setTheme(th.v)}>{th.label}</button>
-      {/each}
-    </div>
-    <div class="seg" role="radiogroup" aria-label={t('Sprache')}>
-      {#each Object.entries(LANGUAGES) as [code, name]}
-        <button role="radio" aria-checked={lang === code} class:on={lang === code} {lang} onclick={() => setLanguage(code)}>{name}</button>
-      {/each}
+    <div class="look">
+      <span class="muted">{t('Farbschema')}</span>
+      <div class="seg" role="radiogroup" aria-label={t('Farbschema')}>
+        {#each THEMES as th}
+          <button role="radio" aria-checked={theme === th.v} class:on={theme === th.v} onclick={() => setTheme(th.v)}>{th.label}</button>
+        {/each}
+      </div>
+      <span class="muted">{t('Sprache')}</span>
+      <div class="seg" role="radiogroup" aria-label={t('Sprache')}>
+        {#each Object.entries(LANGUAGES) as [code, name]}
+          <button role="radio" aria-checked={lang === code} class:on={lang === code} {lang} onclick={() => setLanguage(code)}>{name}</button>
+        {/each}
+      </div>
+      {#if view}
+        <span class="muted">{t('Kartenschrift')}</span>
+        <div class="seg" role="radiogroup" aria-label={t('Kartenschrift')}>
+          {#each SIZES as [size, label]}
+            <button role="radio" aria-checked={view.size === size} class:on={view.size === size} onclick={() => { view.size = size; saveView() }}>{label}</button>
+          {/each}
+        </div>
+      {/if}
     </div>
   </section>
 
@@ -496,6 +556,20 @@
       </div>
     </section>
 
+    {#if view}
+      <section>
+        <h2>{t('Wischgesten')}</h2>
+        <p class="muted">{t('Auf Handy und Tablet: So bewertest du eine Karte durch Wischen, sobald die Antwort zu sehen ist.')}</p>
+        <div class="fields">
+          {#each [['left', t('Nach links wischen')], ['right', t('Nach rechts wischen')]] as [side, label]}
+            <label>{label}
+              <select bind:value={view[side]} onchange={saveView}>{#each SWIPES as [v, name]}<option value={v}>{name}</option>{/each}</select>
+            </label>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
     <section oninput={savePrefs} onchange={savePrefs}>
       <h2>{t('Editor und Suche')}</h2>
       <div class="fields">
@@ -531,10 +605,24 @@
                 {/each}
               </div>
             {/if}
+            {#if x.key === 'goal' && features.goal && goal}
+              <div class="pomo">
+                <label>{t('Pro Tag')}<input type="number" min="1" max="9999" step="1" bind:value={goal.n} onchange={saveGoal} /></label>
+                <label>{t('Gezählt werden')}
+                  <select bind:value={goal.kind} onchange={saveGoal}><option value="cards">{t('Karten')}</option><option value="minutes">{t('Minuten')}</option></select>
+                </label>
+              </div>
+            {/if}
             {#if x.key === 'reminder' && features.reminder && rem}
               <div class="pomo reminder">
                 <label>{t('Erinnern um')}<input type="time" bind:value={rem.time} onchange={saveReminder} /></label>
-                <label class="extra"><input type="checkbox" bind:checked={rem.badge} onchange={saveReminder} />
+                <div class="days" role="group" aria-label={t('Wochentage')}>
+                {#each DAYS as x}
+                  <button class="ghost" class:on={rem.days.includes(x.d)} aria-pressed={rem.days.includes(x.d)} aria-label={x.long}
+                    disabled={rem.days.length === 1 && rem.days[0] === x.d} onclick={() => toggleDay(x.d)}>{x.short}</button>
+                {/each}
+              </div>
+              <label class="extra"><input type="checkbox" bind:checked={rem.badge} onchange={saveReminder} />
                   <span>{t('Offene Karten am App-Symbol zeigen')}</span>
                 </label>
               </div>
@@ -582,6 +670,20 @@
         <form class="login" onsubmit={(e) => { e.preventDefault(); changePassword() }}>
           <input type="password" bind:value={newPass} placeholder={t('Neues Passwort')} autocomplete="new-password" aria-label={t('Neues Passwort')} />
           <button type="submit" class="ghost" disabled={newPass.length < 8}>{t('Passwort ändern')}</button>
+        </form>
+      {/if}
+      {#if deleting === null}
+        <div class="row"><button class="danger sm" onclick={() => (deleting = '')}>{t('Konto löschen …')}</button></div>
+      {:else}
+        <form class="choice" onsubmit={(e) => { e.preventDefault(); deleteAccount() }}>
+          <b>{t('Konto endgültig löschen?')}</b>
+          <p>{web ? t('Alle Karten, Medien, der Lernverlauf und deine Freunde werden online gelöscht. Das lässt sich nicht rückgängig machen. Exportiere vorher deine Sammlung unter „Daten“, wenn du sie behalten willst.')
+            : t('Alle Karten, Medien, der Lernverlauf und deine Freunde werden online gelöscht. Das lässt sich nicht rückgängig machen. Die Sammlung auf diesem Computer bleibt.')}</p>
+          <label class="confirm">{t('Gib zur Bestätigung deine E-Mail ein:')} <input type="email" autocomplete="off" bind:value={deleting} placeholder={cloud} /></label>
+          <div class="row">
+            <button type="submit" disabled={deleteBusy || deleting.trim().toLowerCase() !== cloud.toLowerCase()}>{deleteBusy ? t('Lösche …') : t('Endgültig löschen')}</button>
+            <button type="button" class="ghost" disabled={deleteBusy} onclick={() => (deleting = null)}>{t('Abbrechen')}</button>
+          </div>
         </form>
       {/if}
     {:else if account}
@@ -823,7 +925,8 @@
   .tile .switch:checked { background: var(--ink); }
   .tile .switch:checked::after { transform: translateX(14px); }
   .tile .switch:focus-visible { border-radius: 10px; }
-  .seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 2px; }
+  .look { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 12px 20px; font-size: 14px; }
+  .seg { display: inline-flex; justify-self: start; align-self: flex-start; border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 2px; }
   .seg button { background: transparent; color: var(--ink-2); border: 0; height: 30px; padding: 0 12px; font-weight: 500; }
   .seg button.on { background: var(--ink); color: var(--paper); }
   .extra { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
@@ -836,6 +939,11 @@
   .reminder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; }
   .reminder input[type='time'] { width: 8.5em; }
   .pomo label.extra { flex-direction: row; align-items: center; gap: 8px; align-self: end; padding-bottom: 6px; }
+  .days { display: flex; gap: 4px; flex-basis: 100%; }
+  .days button { flex: 1; justify-content: center; padding: 0; height: 32px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+  .days button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); opacity: 1; }
+  .confirm { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .choice .ghost { color: inherit; border-color: currentColor; }
   .pomo-note { padding: 0 16px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .row span { margin-right: 8px; }
   .login { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -861,5 +969,5 @@
   details summary { cursor: pointer; margin-bottom: 8px; }
   .choice b { overflow-wrap: anywhere; }
   @media (hover: none), (max-width: 720px) { .keys-btn { display: none; } }
-  @media (max-width: 720px) { .settings { padding: 20px 16px 40px; gap: 20px; } .tabs { gap: 0; justify-content: space-between; } .tabs button { padding: 0 6px; } .row span { overflow-wrap: anywhere; } }
+  @media (max-width: 720px) { .settings { padding: 20px 16px 40px; gap: 20px; } .tabs { gap: 0; justify-content: space-between; } .tabs button { padding: 0 6px; } .row span { overflow-wrap: anywhere; } .look { grid-template-columns: 1fr; gap: 6px; } .look .seg { margin-bottom: 8px; } }
 </style>

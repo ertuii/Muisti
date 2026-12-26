@@ -161,9 +161,17 @@ def fetch_media_for(core: Core, token: str, uid: str, deck_id: int | None):
 
 def run(token: str, method: str, args: list | dict, allowed: set[str] = ALLOWED):
     """args: positional from the web app, keywords from the connector (which has no storage: paths)."""
-    if method not in allowed and method != "warm":
+    if method not in allowed and method != "warm" and not (method == "forget" and allowed is ALLOWED):
         raise ValueError(f"Gibt es im Web nicht: {method}")
     uid = user_of(token)
+    if method == "forget":  # the account is about to be deleted: nothing of it stays on this server
+        with _entries_lock:
+            e = _entries.pop(uid, None)
+        if e:
+            with e.lock:
+                e.core._close()
+        shutil.rmtree(ROOT / uid, ignore_errors=True)
+        return None
     e = entry_for(uid)
     with e.lock:
         e.account.access = token

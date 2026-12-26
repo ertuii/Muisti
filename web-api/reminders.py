@@ -28,7 +28,7 @@ SERVICE = os.environ.get("SUPABASE_SERVICE_KEY")
 VAPID_KEY = os.environ.get("VAPID_PRIVATE_KEY")
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@muisti.de")
 
-DEFAULT = {"time": "18:00", "badge": True}  # core.py Core._REMINDER
+DEFAULT = {"time": "18:00", "badge": True, "days": [0, 1, 2, 3, 4, 5, 6]}  # core.py Core._REMINDER
 TEXTS = {  # muisti/notify.py TEXTS, plus the text for "nothing due" that clears an old badge
     "de": ("Muisti", "{n} Karten fällig", "1 Karte fällig", "Heute ist nichts fällig."),
     "en": ("Muisti", "{n} cards due", "1 card due", "Nothing due today."),
@@ -67,7 +67,10 @@ def due_to_send(sub: dict, settings: dict, now_utc: datetime.datetime) -> dateti
         local = now_utc.astimezone(ZoneInfo(sub.get("tz") or "Europe/Berlin"))
     except Exception:
         local = now_utc.astimezone(ZoneInfo("Europe/Berlin"))
-    h, m = (int(x) for x in {**DEFAULT, **(settings.get("muisti.reminder") or {})}["time"].split(":"))
+    r = {**DEFAULT, **(settings.get("muisti.reminder") or {})}
+    if local.weekday() not in r["days"]:
+        return None
+    h, m = (int(x) for x in r["time"].split(":"))
     if (local.hour, local.minute) < (h, m) or str(local.date()) == (sub.get("last_sent") or ""):
         return None
     if (local.hour * 60 + local.minute) - (h * 60 + m) > 180:

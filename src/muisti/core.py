@@ -758,6 +758,11 @@ class Core:
         self._cloud().logout()
 
     @_locked
+    def cloud_delete_account(self) -> None:
+        """Deletes the account and everything stored online; the collection on this computer stays."""
+        self._cloud().delete()
+
+    @_locked
     def _push_if_dirty(self) -> int:
         """Send local changes right away (push only, also mid-session). Nothing pending: no request at all.
         ponytail: app.py polls this locally every 15 s instead of a hook in every writing method; covers MCP edits too."""
@@ -1074,7 +1079,7 @@ class Core:
     # keys keep the old "betteranki." prefix: renaming them would drop settings and exam dates from existing collections
 
     _FEATURES = {"exams": False, "plan": False, "weak": False, "inbox": True, "hard_wrong": False, "pomodoro": False,
-                 "reminder": False, "friends": False}
+                 "reminder": False, "goal": False, "friends": False}
     _POMODORO = {"focus": 25, "short": 5, "long": 15, "every": 4}  # minutes; "every": a long break after n rounds
 
     @_locked
@@ -1109,7 +1114,44 @@ class Core:
             out[k] = v
         self._col.set_config("betteranki.pomodoro", out)
 
-    _REMINDER = {"time": "18:00", "badge": True}  # daily reminder (local time) and the due count on the app icon
+    # how cards are shown and swiped: "size" in percent; left/right: what a swipe on the answer side does
+    _CARD_VIEW = {"size": 100, "left": "again", "right": "good"}
+    _SWIPES = ("off", "again", "hard", "good", "easy", "bury")
+
+    @_locked
+    def card_view(self) -> dict:
+        return {**self._CARD_VIEW, **self._col.get_config("muisti.cardView", {})}
+
+    @_locked
+    def set_card_view(self, v: dict) -> None:
+        out = {k: v.get(k, d) for k, d in self._CARD_VIEW.items()}
+        out["size"] = int(out["size"])
+        if not 50 <= out["size"] <= 200 or out["left"] not in self._SWIPES or out["right"] not in self._SWIPES:
+            raise ValueError(str(v))
+        self._col.set_config("muisti.cardView", out)
+
+    _GOAL = {"kind": "cards", "n": 50}  # daily goal: answers ("cards") or study time ("minutes") per day
+
+    @_locked
+    def goal(self) -> dict:
+        return {**self._GOAL, **self._col.get_config("muisti.goal", {})}
+
+    @_locked
+    def set_goal(self, g: dict) -> None:
+        kind, n = g.get("kind"), int(g.get("n") or 0)
+        if kind not in ("cards", "minutes") or not 1 <= n <= 9999:
+            raise ValueError(str(g))
+        self._col.set_config("muisti.goal", {"kind": kind, "n": n})
+
+    def _goal_today(self) -> dict:
+        """The goal with what is done since the last rollover; ease 0 are resets and due dates set by hand."""
+        cards, ms = self._col.db.first("select count(), coalesce(sum(time), 0) from revlog where ease > 0 and id >= ?",
+                                       (self._col.sched.day_cutoff - 86400) * 1000)
+        g = self.goal()
+        return {**g, "done": cards if g["kind"] == "cards" else ms // 60000}
+
+    # daily reminder (local time, on these weekdays, 0 = Monday) and the due count on the app icon
+    _REMINDER = {"time": "18:00", "badge": True, "days": [0, 1, 2, 3, 4, 5, 6]}
 
     @_locked
     def reminder(self) -> dict:
@@ -1121,7 +1163,10 @@ class Core:
         h, _, m = time_.partition(":")
         if not (h.isdigit() and m.isdigit() and int(h) < 24 and int(m) < 60):
             raise ValueError(f"time: {time_}")
-        self._col.set_config("muisti.reminder", {"time": f"{int(h):02d}:{int(m):02d}", "badge": bool(r.get("badge", True))})
+        days = sorted(set(r.get("days", self._REMINDER["days"])))
+        if not days or not set(days) <= set(range(7)):
+            raise ValueError(f"days: {days}")
+        self._col.set_config("muisti.reminder", {"time": f"{int(h):02d}:{int(m):02d}", "badge": bool(r.get("badge", True)), "days": days})
         self._reminder_changed()
 
     def _reminder_changed(self, due: int | None = None):
@@ -1733,6 +1778,7 @@ class Core:
             "exams": self.exam_plan() if features["exams"] else [],
             "exam_buffer": self._col.get_config(self._EXAM_BUFFER, None),
             "inbox": self.inbox_count(),
+            "goal": self._goal_today() if features["goal"] else None,
         }
 
     def _flat_decks(self):

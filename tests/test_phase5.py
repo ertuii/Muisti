@@ -14,8 +14,26 @@ core = Core(collection_path())
 col = core._col
 
 # features: off by default except the inbox
-assert core.features() == {"exams": False, "plan": False, "weak": False, "inbox": True, "hard_wrong": False, "pomodoro": False, "friends": False,
+assert core.features() == {"exams": False, "plan": False, "weak": False, "inbox": True, "hard_wrong": False, "pomodoro": False, "goal": False, "friends": False,
                             "reminder": False}
+assert core.goal() == {"kind": "cards", "n": 50} and core.overview()["goal"] is None
+core.set_goal({"kind": "minutes", "n": "20"})
+assert core._goal_today() == {"kind": "minutes", "n": 20, "done": 0}
+for bad in ({"kind": "cards", "n": 0}, {"kind": "x", "n": 5}):
+    try:
+        core.set_goal(bad)
+        raise AssertionError(bad)
+    except ValueError:
+        pass
+assert core.card_view() == {"size": 100, "left": "again", "right": "good"}
+core.set_card_view({"size": 125, "left": "off"})
+assert core.card_view() == {"size": 125, "left": "off", "right": "good"}
+for bad in ({"size": 500}, {"left": "delete"}):
+    try:
+        core.set_card_view(bad)
+        raise AssertionError(bad)
+    except ValueError:
+        pass
 assert core.pomodoro() == {"focus": 25, "short": 5, "long": 15, "every": 4}
 core.set_pomodoro({"focus": "50", "short": 10})
 assert core.pomodoro() == {"focus": 50, "short": 10, "long": 15, "every": 4}

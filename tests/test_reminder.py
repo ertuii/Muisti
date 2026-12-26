@@ -18,12 +18,19 @@ from muisti.core import Core, collection_path  # noqa: E402
 
 core = Core(collection_path())
 assert core.features()["reminder"] is False
-assert core.reminder() == {"time": "18:00", "badge": True}
+assert core.reminder() == {"time": "18:00", "badge": True, "days": list(range(7))}
 core.set_reminder({"time": "7:05", "badge": False})
-assert core.reminder() == {"time": "07:05", "badge": False}
+assert core.reminder() == {"time": "07:05", "badge": False, "days": list(range(7))}
 for bad in ("24:00", "12:60", "abc", ""):
     try:
         core.set_reminder({"time": bad})
+        raise AssertionError(bad)
+    except ValueError:
+        pass
+
+for bad in ([], [7]):
+    try:
+        core.set_reminder({"time": "18:00", "days": bad})
         raise AssertionError(bad)
     except ValueError:
         pass
@@ -97,6 +104,11 @@ core.save_features({"reminder": True})
 core._close()
 notify.remind()
 assert shown == ["3 Karten fällig"], shown
+core = Core(collection_path())
+core.set_reminder({"time": "18:30", "days": [(datetime.date.today().weekday() + 1) % 7]})
+core._close()
+notify.remind()  # not a chosen weekday: no notification
+assert len(shown) == 1
 if sys.platform == "darwin":
     assert badge[-1] == 3, badge
     notify.badge_job()  # every half hour: the count, no notification
@@ -127,6 +139,8 @@ assert reminders.due_to_send(sub, on, at(18, 0)) == datetime.date(2026, 12, 8)
 assert reminders.due_to_send({**sub, "last_sent": "2026-12-08"}, on, at(18, 5)) is None  # once a day
 assert reminders.due_to_send(sub, on, at(23, 30)) is None  # missed by hours: not at night
 assert reminders.due_to_send(sub, {**on, "betteranki.features": {}}, at(18, 0)) is None
+tue = lambda days: {**on, "muisti.reminder": {"time": "18:00", "days": days}}  # noqa: E731  8 December 2026 is a Tuesday
+assert reminders.due_to_send(sub, tue([1]), at(18, 0)) and reminders.due_to_send(sub, tue([0, 2]), at(18, 0)) is None
 ny = {"tz": "America/New_York", "last_sent": None}
 assert reminders.due_to_send(ny, on, at(18, 0)) is None  # noon in New York
 assert reminders.message(2, "es") == {"title": "Muisti", "body": "2 tarjetas pendientes", "count": 2}

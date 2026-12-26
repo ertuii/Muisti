@@ -21,7 +21,7 @@ Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen �
 - **Statistik:** was gerade sitzt (gesamt und pro Stapel), Zeitfresser-Karten zum direkten Bearbeiten, Wiederholungen, Prognose, Kartenzahlen, Intervalle, Tageszeit, Erinnerung mit Verlauf pro Woche, Antworttasten
 - **Notiztypen:** Felder, Kartenvorlagen und CSS bearbeiten, mit Live-Vorschau
 - **Von Anki umziehen:** erkennt Anki-Profile auf dem Rechner und übernimmt sie mit Lernstand und Medien (ersetzen oder hinzufügen); Anki bleibt unverändert
-- **Einstellungen:** Sprache (Deutsch, English, Español), Ankis globale Einstellungen (Tageswechsel, Vorauslernen, Zeitlimit, Anzeige, Lastverteilung, Editor, Sicherungsintervalle), optionale AnkiWeb-Synchronisierung, automatische Sicherungen + Wiederherstellen, Export der ganzen Sammlung, Claude-Befehl zum Kopieren
+- **Einstellungen:** Sprache (Deutsch, English, Español), Kartenschrift, Wischgesten, Konto löschen, Ankis globale Einstellungen (Tageswechsel, Vorauslernen, Zeitlimit, Anzeige, Lastverteilung, Editor, Sicherungsintervalle), optionale AnkiWeb-Synchronisierung, automatische Sicherungen + Wiederherstellen, Export der ganzen Sammlung, Claude-Befehl zum Kopieren
 - **Freunde** (Zusatzfunktion, braucht ein Muisti-Konto): mit einem einmaligen Einladungslink verbinden, Statistiken vergleichen (Wiederholungen, Lernzeit, Serie, Tageszeiten, Kartenzahl, Stapel, Prüfungen), sehen, wer online ist, und Stapel als Kopie verschicken. Niemand kann sehen oder suchen, wer ein Konto hat; was Freunde sehen, stellt man auf der Seite ein, und man sieht nur, was man selbst teilt
 - **Import/Export:** `.apkg`, `.colpkg`, CSV (mit Vorschau, Stapel- und Spaltenwahl), auch per Drag & Drop ins Fenster
 
@@ -32,7 +32,8 @@ Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen �
 - **Prüfungstermine:** eigene Seite *Prüfungen*, Klausurdatum pro Stapel; die App rechnet aus, wie viele neue Karten pro Tag nötig sind (die letzten Tage bleiben fürs Wiederholen) und markiert die Prüfung im Zeitstrahl. Dazu eine Prognose: wie viel Prozent der gelernten Karten am Prüfungstag noch sitzen, wenn du heute aufhörst, und die schwächsten Themen zum Wiederholen. Nach dem Termin lässt sich der Stapel dort archivieren
 - **Lernplan:** Dauer wählen und über alle Stapel lernen, nahe Prüfungen zuerst
 - **Schwachstellen:** Themen und Stapel unter deinem Durchschnitt in der Statistik, mit „Üben“ für die vergessenen Karten
-- **Lern-Erinnerung:** jeden Tag zur gewählten Uhrzeit eine Mitteilung „12 Karten fällig“, dazu die Zahl als rotes Abzeichen am App-Symbol. Desktop: ein kleiner Hintergrund-Auftrag (macOS LaunchAgent `app.muisti.reminder`, Windows-Aufgabe „Muisti Erinnerung“) startet `Muisti --remind` und erinnert auch bei geschlossener App; das Abzeichen steht am Mac (ab macOS 14, Muisti im Dock angeheftet) auch bei geschlossener App und wird alle 30 Minuten aufgefrischt (LaunchAgent `app.muisti.badge`, `Muisti --badge`), unter Windows an der Taskleiste, solange Muisti läuft. Web: Web Push vom Server (`web-api/reminders.py`), auch bei geschlossener App; auf iPhone/iPad nur als Home-Bildschirm-App (iOS 16.4+)
+- **Tagesziel:** Karten oder Minuten pro Tag, die Heute-Seite zeigt den Fortschritt
+- **Lern-Erinnerung:** an den gewählten Wochentagen zur gewählten Uhrzeit eine Mitteilung „12 Karten fällig“, dazu die Zahl als rotes Abzeichen am App-Symbol. Desktop: ein kleiner Hintergrund-Auftrag (macOS LaunchAgent `app.muisti.reminder`, Windows-Aufgabe „Muisti Erinnerung“) startet `Muisti --remind` und erinnert auch bei geschlossener App; das Abzeichen steht am Mac (ab macOS 14, Muisti im Dock angeheftet) auch bei geschlossener App und wird alle 30 Minuten aufgefrischt (LaunchAgent `app.muisti.badge`, `Muisti --badge`), unter Windows an der Taskleiste, solange Muisti läuft. Web: Web Push vom Server (`web-api/reminders.py`), auch bei geschlossener App; auf iPhone/iPad nur als Home-Bildschirm-App (iOS 16.4+)
 
 Noch nicht: Add-ons.
 
@@ -89,7 +90,7 @@ Datenbank-Änderungen kommen als neue Datei nach `supabase/migrations/` und werd
 
 Alles läuft über die Funktionen `friends_*` in `supabase/migrations/20261226000000_friends.sql`; die Tabellen selbst sind für die Apps gesperrt. Nach außen gehen nur der Anzeigename und die ID der Verbindung, nie E-Mail oder Konto-ID. `friends_mutual` legt fest, was zwei Leute voneinander sehen: nur Werte, die beide teilen, solange die Zusatzfunktion bei beiden an ist. Einladungscodes liegen nur als Hash in der Datenbank. Verschickte Stapel liegen als `.apkg` im privaten Bucket `shares`, bis sie angenommen oder abgelehnt sind, höchstens 30 Tage; `web-api/reminders.py` räumt stündlich auf (braucht `SUPABASE_SERVICE_KEY`).
 
-Test mit drei Konten, nur gegen ein lokales Supabase (Docker): `supabase start`, dann `MUISTI_LOCAL_URL=http://127.0.0.1:54321 MUISTI_LOCAL_KEY=<publishable key> uv run python tests/test_friends.py`.
+Test mit drei Konten, nur gegen ein lokales Supabase (Docker): `supabase start`, dann `MUISTI_LOCAL_URL=http://127.0.0.1:54321 MUISTI_LOCAL_KEY=<publishable key> uv run python tests/test_friends.py` (ebenso `tests/test_delete_account.py`).
 
 ## Website
 

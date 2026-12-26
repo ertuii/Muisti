@@ -1,8 +1,9 @@
 <script>
   // Renders card HTML/CSS (user content) isolated in a sandboxed iframe without same-origin,
   // so card scripts can't reach the app API. Media resolves from /media/. Keys are forwarded via postMessage.
-  let { html, css, ord = 0, onkey = null, ontyped = null, onswipe = null, autoplay = true, hideAudio = false } = $props()
+  let { html, css, ord = 0, onkey = null, ontyped = null, onswipe = null, autoplay = true, hideAudio = false, size = 100 } = $props()
 
+  // size in percent (Einstellungen → Kartenschrift). ponytail: zoom also scales images; note type styles set px, so nothing else reaches all text
   let frame = $state()
   // a theme change restyles the shown card in place (a new srcdoc would reload it and lose typed input)
   const root = document.documentElement
@@ -43,7 +44,7 @@
   #image-occlusion-container img{display:block}
   #image-occlusion-canvas{position:absolute;left:0;top:0;pointer-events:none}
   ${hideAudio ? 'audio,.ba-tts{display:none}' : ''}
-</style><style>${css}</style>${katex}
+</style><style>${css}</style>${size === 100 ? '' : `<style>body{zoom:${size / 100}}</style>`}${katex}
 <script>
   addEventListener('keydown', (e) => {
     if (e.target.id === 'typeans' && e.key !== 'Enter' && e.key !== 'Escape') return // typing, not shortcuts
@@ -70,6 +71,7 @@
   addEventListener('DOMContentLoaded', () => document.querySelectorAll('ul,ol').forEach((l) => getComputedStyle(l).textAlign === 'center' && l.classList.add('ba-centered')))
   addEventListener('load', () => document.getElementById('answer')?.scrollIntoView())
   addEventListener('load', () => document.getElementById('typeans')?.focus())
+  addEventListener('pagehide', () => speechSynthesis.cancel()) // answered: the voice stops with its card
   const say = (b) => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(b.dataset.text); u.lang = b.dataset.lang; speechSynthesis.speak(u) }
   addEventListener('click', (e) => { const b = e.target.closest('.ba-tts'); if (b) say(b) })
   const AUTOPLAY = ${autoplay}

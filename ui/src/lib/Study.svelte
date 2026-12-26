@@ -47,6 +47,9 @@
   const fetchCard = () => (plan ? api.plan_next() : api.next_card(deckId))
 
   api.preferences().then((p) => (prefs = p.reviewing))
+  let view = $state({ size: 100, left: 'again', right: 'good' }) // core.card_view
+  api.card_view().then((v) => (view = v))
+  const SWIPE = { again: () => answer(1), hard: () => answer(2), good: () => answer(3), easy: () => answer(4), bury: () => bury() }
 
   // pomodoro (extra): the timer itself lives in pomodoro.js and keeps running when this screen closes
   let pomoCfg = pomo.DEFAULTS
@@ -385,8 +388,8 @@
   {:else if card}
     <div class="card-area">
       <CardFrame html={revealed ? answerHtml : card.question} css={card.css} ord={card.ord} onkey={onKey} ontyped={(t) => (typed = t)}
-        onswipe={(s) => (!revealed ? s === 'tap' && reveal() : s === 'left' ? answer(1) : s === 'right' && answer(3))}
-        autoplay={card.study.autoplay} hideAudio={prefs.hide_audio_play_buttons} />
+        onswipe={(s) => (!revealed ? s === 'tap' && reveal() : SWIPE[view[s]]?.())}
+        autoplay={card.study.autoplay} hideAudio={prefs.hide_audio_play_buttons} size={view.size} />
     </div>
     <footer>
       {#if !revealed}

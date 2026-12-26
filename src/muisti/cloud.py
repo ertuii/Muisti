@@ -151,6 +151,18 @@ class Account:
     def logout(self):
         self.file.unlink(missing_ok=True)
 
+    def delete(self):
+        """The account with all its data online (supabase/migrations/*_delete_account.sql). Files first, they can only
+        be removed while the account exists; the check before makes sure the second step will work."""
+        token, uid = self.token(), self.load()["user_id"]
+        _http("POST", "/rest/v1/rpc/delete_account", {"p_confirm": False}, token)
+        for folder in (uid, f"{uid}/_tmp"):
+            while files := [f["name"] for f in _http("POST", "/storage/v1/object/list/media", {"prefix": folder, "limit": 1000}, token) if f.get("id")]:
+                if not _http("DELETE", "/storage/v1/object/media", {"prefixes": [f"{folder}/{n}" for n in files]}, token):
+                    raise CloudError("Die Dateien des Kontos ließen sich nicht löschen. Bitte versuch es später noch einmal.")
+        _http("POST", "/rest/v1/rpc/delete_account", {"p_confirm": True}, token)
+        self.logout()
+
     def token(self) -> str:
         d = self.load()
         if not d:

@@ -54,6 +54,14 @@ export function save() {
   return idbDo('readwrite', (s) => s.put(snap, uid)).catch((e) => console.warn('cache', e))
 }
 
+/** The account is gone: nothing of it stays in this browser. */
+export async function forget() {
+  clearTimeout(saveTimer)
+  pending = []
+  try { localStorage.removeItem('muisti-user') } catch {}
+  await idbDo('readwrite', (s) => s.delete(uid)).catch((e) => console.warn('cache', e))
+}
+
 // ---------- loading and pulling ----------
 
 function take(table, row) {
