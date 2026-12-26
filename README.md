@@ -5,7 +5,7 @@ Anki-Klon für macOS und Windows mit ruhigem, modernem UI und MCP-Server für Cl
 > **Früher BetterAnki?** Muisti einmal neu laden und öffnen: Beim ersten Start zieht es Karten, Einstellungen und Sicherungen aus dem BetterAnki-Ordner um und stellt die Claude-Verbindung um. Die alte BetterAnki-App danach löschen.
 Unter der Haube läuft Ankis offizieller Kern (`anki` von PyPI): gleiche Planung (SM-2/FSRS), gleiche Dateiformate (.apkg), gleiche Suchsyntax.
 
-Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen → Speicherort*):
+Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen → Daten → Speicherort*):
 - macOS: `~/Library/Application Support/Muisti/`
 - Windows: `%APPDATA%\Muisti\`
 
@@ -27,7 +27,7 @@ Deine Daten liegen lokal, standardmäßig hier (änderbar unter *Einstellungen �
 
 - **Eingang für Claude-Karten:** Karten, die Claude anlegt, warten ausgesetzt im Eingang, bis du sie übernimmst, bearbeitest oder verwirfst (abschaltbar)
 
-**Zusatzfunktionen** (gibt es in Anki nicht, einzeln einschaltbar unter *Einstellungen → Zusatzfunktionen*):
+**Zusatzfunktionen** (gibt es in Anki nicht, einzeln einschaltbar unter *Einstellungen → Extras*):
 
 - **Prüfungstermine:** eigene Seite *Prüfungen*, Klausurdatum pro Stapel; die App rechnet aus, wie viele neue Karten pro Tag nötig sind (die letzten Tage bleiben fürs Wiederholen) und markiert die Prüfung im Zeitstrahl. Dazu eine Prognose: wie viel Prozent der gelernten Karten am Prüfungstag noch sitzen, wenn du heute aufhörst, und die schwächsten Themen zum Wiederholen. Nach dem Termin lässt sich der Stapel dort archivieren
 - **Lernplan:** Dauer wählen und über alle Stapel lernen, nahe Prüfungen zuerst
@@ -65,7 +65,7 @@ Erste Installation bei Freunden (App ist nicht signiert): Mac – App einmal öf
 
 Muisti gibt es auch im Browser (app.muisti.de, eigener Server), mit Konto (Supabase Auth). Die Karten liegen dann zusätzlich online, Zeile für Zeile wie in Ankis Datenbank (`supabase/migrations/`), jede Person sieht nur ihre eigenen (RLS).
 
-- **Desktop:** *Einstellungen → Muisti-Konto* anmelden. Muisti gleicht beim Start, alle 5 Minuten und beim Beenden ab. Ankis Regel: Die neuere Änderung gewinnt, gelöschte Karten verschwinden überall, Wiederholungen werden zusammengeführt. AnkiWeb-Sync und Muisti-Konto schließen sich aus.
+- **Desktop:** *Einstellungen → Konto* anmelden. Muisti gleicht beim Start, alle 5 Minuten und beim Beenden ab. Ankis Regel: Die neuere Änderung gewinnt, gelöschte Karten verschwinden überall, Wiederholungen werden zusammengeführt. AnkiWeb-Sync und Muisti-Konto schließen sich aus.
 - **Web:** alles außer den reinen Desktop-Dingen (Sicherungen, Speicherort, AnkiWeb, Von Anki übernehmen; stattdessen .colpkg importieren). Lernen, Hinzufügen, Browser, Prüfungen und Lernplan laufen im Browser (FSRS über ts-fsrs bzw. SM-2, Limits auch übergeordneter Stapel, Geschwister zurückstellen). Was Ankis eigene Engine braucht – Statistik, Stapel-Optionen und FSRS-Optimierung, Notiztypen, gefilterte Stapel, Vorlernen/Üben, Import/Export, die volle Suche (ODER, Klammern, Feldsuche) – erledigt der **Worker** (`web-api/worker.py`, läuft dauerhaft auf dem Server): Er führt `core.py` selbst aus, auf einer Kopie der Sammlung, die er per Sync holt und zurückschreibt.
 - **Handy & offline:** Die Webapp lässt sich auf den Home-Bildschirm legen (PWA, `ui/public/sw.js`) und startet nach dem ersten Besuch auch ohne Netz: Lernen und Hinzufügen gehen weiter, Antworten werden nachgereicht, sobald wieder Netz da ist. Bilder und alles, was der Worker erledigt, brauchen Netz. Beim Lernen: Tippen deckt auf, nach links wischen = Nochmal, nach rechts = Gut.
 - Entwicklung: `cd ui && npm run build:web && npx vite preview --mode web --outDir dist-web`, dazu den Worker mit `PYTHONPATH=src uv run python web-api/dev.py` (Supabase-Projekt steht in `ui/.env.web`).

@@ -266,11 +266,11 @@
     {:else if view.name === 'notetypes'}
       <NoteTypes {notify} />
     {:else if view.name === 'settings'}
-      <Settings {notify} {refresh} {checkUpdate} onTour={() => { go('today'); onboarding = 'tour' }} />
+      <Settings tab={view.tab} {notify} {refresh} {checkUpdate} onTour={() => { go('today'); onboarding = 'tour' }} />
     {:else if view.name === 'exams' && overview}
       <Exams {flat} {overview} {run} {notify} onReview={reviewWeak} />
     {:else if view.name === 'friends' && overview}
-      <Friends {flat} {linked} enabled={overview.features.friends} online={friends.online} {notify} {refresh} onPing={pingFriends} onSettings={() => go('settings')} />
+      <Friends {flat} {linked} enabled={overview.features.friends} online={friends.online} {notify} {refresh} onPing={pingFriends} onSettings={() => go('settings', { tab: 'account' })} />
     {:else if view.name === 'inbox'}
       <Inbox {flat} {notify} {refresh} />
     {:else if view.name === 'stats'}

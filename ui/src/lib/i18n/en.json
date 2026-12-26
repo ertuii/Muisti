@@ -1021,5 +1021,9 @@
  "In der Desktop-App lässt sich auch der Code eingeben: {code}": "In the desktop app you can also enter the code: {code}",
  "Du bekommst einen Link für eine Person. Niemand sonst erfährt, dass du hier bist.": "You get a link for one person. Nobody else learns that you're here.",
  "Link erstellen": "Create link",
- "Selbst eine Einladung bekommen?": "Got an invite yourself?"
+ "Selbst eine Einladung bekommen?": "Got an invite yourself?",
+ "Allgemein": "General",
+ "Extras": "Extras",
+ "Konto": "Account",
+ "Daten": "Data"
 }

@@ -1,11 +1,23 @@
 <script>
-  import { Copy, Keyboard } from '@lucide/svelte'
+  import { Bell, Copy, GraduationCap, Inbox, Keyboard, ListChecks, Target, Timer, Users } from '@lucide/svelte'
   import { api, web, EXTRAS as ALL_EXTRAS } from './api.js'
   import AnkiMigration from './AnkiMigration.svelte'
   import { applyTheme } from './theme.js'
   import { LANGUAGES, lang, t } from './i18n.js'
 
-  let { notify, refresh, checkUpdate, onTour } = $props()
+  let { notify, refresh, checkUpdate, onTour, tab: startTab = 'general' } = $props()
+
+  const TABS = [['general', t('Allgemein')], ['study', t('Lernen')], ['extras', t('Extras')], ['account', t('Konto')], ['claude', 'Claude'], ['data', t('Daten')]]
+  // svelte-ignore state_referenced_locally
+  let tab = $state(startTab)
+  function tabKey(e) {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+    if (!step) return
+    e.preventDefault()
+    const i = (TABS.findIndex(([k]) => k === tab) + step + TABS.length) % TABS.length
+    tab = TABS[i][0]
+    e.currentTarget.children[i].focus()
+  }
 
   let cloud = $state(null) // e-mail of the Muisti account
   let cEmail = $state('')
@@ -391,6 +403,7 @@
   api.pomodoro().then((p) => (pomo = p))
   api.reminder().then((r) => (rem = r))
 
+  const ICONS = { exams: GraduationCap, plan: ListChecks, weak: Target, inbox: Inbox, pomodoro: Timer, reminder: Bell, friends: Users }
   const EXTRAS = ALL_EXTRAS.map((x) => ({ ...x, name: t(x.name), hint: t(x.hint) }))
 </script>
 
@@ -418,6 +431,13 @@
     </div>
   </dialog>
 
+  <div class="tabs" role="tablist" tabindex="-1" aria-label={t('Einstellungen')} onkeydown={tabKey}>
+    {#each TABS as [k, label]}
+      <button role="tab" id="tab-{k}" aria-controls="set-{k}" aria-selected={tab === k} tabindex={tab === k ? 0 : -1} class:on={tab === k} onclick={() => (tab = k)}>{label}</button>
+    {/each}
+  </div>
+
+  <div class="panel" role="tabpanel" id="set-general" aria-labelledby="tab-general" hidden={tab !== 'general'}>
   <section>
     <h2>{t('Darstellung')}</h2>
     <div class="seg" role="radiogroup" aria-label={t('Farbschema')}>
@@ -432,61 +452,18 @@
     </div>
   </section>
 
-  {#if features}
-    <section>
-      <h2>{t('Zusatzfunktionen')}</h2>
-      <p class="muted">{t('Funktionen, die es in Anki nicht gibt. Schalte nur ein, was du brauchst.')} <button class="plain sm tour" onclick={onTour}>{t('Einführung ansehen')}</button></p>
-      <div class="extras">
-        {#each EXTRAS as x}
-          <label class="extra"><input type="checkbox" bind:checked={features[x.key]} onchange={() => toggleExtra(x.key)} />
-            <span><b>{x.name}</b><small class="muted">{x.hint}</small></span>
-          </label>
-          {#if x.key === 'pomodoro' && features.pomodoro && pomo}
-            <div class="pomo">
-              {#each POMO_FIELDS as [k, label, max]}
-                <label>{t(label)}<input type="number" min="1" {max} step="1" bind:value={pomo[k]} onchange={savePomodoro} /></label>
-              {/each}
-            </div>
-          {/if}
-          {#if x.key === 'reminder' && features.reminder && rem}
-            <div class="pomo reminder">
-              <label>{t('Erinnern um')}<input type="time" bind:value={rem.time} onchange={saveReminder} /></label>
-              <label class="extra"><input type="checkbox" bind:checked={rem.badge} onchange={saveReminder} />
-                <span>{t('Offene Karten am App-Symbol zeigen')}</span>
-              </label>
-            </div>
-            <div class="pomo-note">
-              {#if !web}
-                <small class="muted">{t('Die Erinnerung kommt auch, wenn Muisti geschlossen ist.')}</small>
-              {:else if pushState === 'ok'}
-                <small class="muted">{t('Dieses Gerät bekommt die Erinnerung, auch wenn Muisti geschlossen ist.')}</small>
-              {:else if pushState === 'unsupported'}
-                {#await push then p}
-                  <small class="muted">{p.needsHomeScreen()
-                    ? t('Auf iPhone und iPad: Muisti erst über „Teilen → Zum Home-Bildschirm“ hinzufügen und von dort öffnen.')
-                    : t('Dieser Browser kann keine Mitteilungen empfangen.')}</small>
-                {/await}
-              {:else if pushState === 'denied'}
-                <small class="muted">{t('Mitteilungen sind für Muisti blockiert. Erlaube sie in den Einstellungen des Browsers bzw. des Systems.')}</small>
-              {:else}
-                <button class="ghost sm" onclick={() => toggleExtra('reminder')}>{t('Auf diesem Gerät erinnern')}</button>
-                {#if pushState === 'error'}<small class="muted">{t('Das hat nicht geklappt. Bitte später noch einmal versuchen.')}</small>{/if}
-              {/if}
-            </div>
-          {/if}
-        {/each}
-      </div>
-    </section>
-  {/if}
-
-  {#if !web}
   <section>
-    <h2>{t('Von Anki übernehmen')}</h2>
-    <p class="muted">{t('Bringt deine Anki-Sammlung mit Lernstand in Muisti. Anki vorher schließen.')}</p>
-    <AnkiMigration {notify} hasCards={cardCount > 0} onDone={async () => { await refresh(); await load() }} />
+    <h2>{t('Version')}</h2>
+    <div class="row">
+      <span class="num">Muisti {version}</span>
+      {#if !web}<button class="ghost sm" disabled={checking} onclick={lookForUpdate}>{checking ? t('Suche …') : t('Nach Updates suchen')}</button>{/if}
+    </div>
+    <p class="muted small">{web ? t('Gibt es eine neue Version, erscheint links „Aktualisieren“: ein Klick lädt die Seite neu.') : t('Die App sucht beim Start selbst nach neuen Versionen. Deine Karten bleiben beim Update unberührt.')}</p>
+    <p class="muted small"><a href="https://muisti.de/impressum.html" target="_blank" rel="noopener">{t('Impressum')}</a> · <a href="https://muisti.de/datenschutz.html" target="_blank" rel="noopener">{t('Datenschutz')}</a></p>
   </section>
-  {/if}
+  </div>
 
+  <div class="panel" role="tabpanel" id="set-study" aria-labelledby="tab-study" hidden={tab !== 'study'}>
   {#if prefs}
     <section oninput={savePrefs} onchange={savePrefs}>
       <h2>{t('Lernen')}</h2>
@@ -531,7 +508,63 @@
       </div>
     </section>
   {/if}
+  </div>
 
+  <div class="panel" role="tabpanel" id="set-extras" aria-labelledby="tab-extras" hidden={tab !== 'extras'}>
+  {#if features}
+    <section>
+      <div class="head"><h2>{t('Zusatzfunktionen')}</h2><button class="plain sm tour" onclick={onTour}>{t('Einführung ansehen')}</button></div>
+      <p class="muted">{t('Funktionen, die es in Anki nicht gibt. Schalte nur ein, was du brauchst.')}</p>
+      <div class="tiles">
+        {#each EXTRAS as x (x.key)}
+          {@const Icon = ICONS[x.key]}
+          <div class="tile" class:on={features[x.key]}>
+            <label>
+              <Icon size={18} aria-hidden="true" /><b>{x.name}</b>
+              <input class="switch" type="checkbox" role="switch" bind:checked={features[x.key]} onchange={() => toggleExtra(x.key)} />
+              <small class="muted">{x.hint}</small>
+            </label>
+            {#if x.key === 'pomodoro' && features.pomodoro && pomo}
+              <div class="pomo">
+                {#each POMO_FIELDS as [k, label, max]}
+                  <label>{t(label)}<input type="number" min="1" {max} step="1" bind:value={pomo[k]} onchange={savePomodoro} /></label>
+                {/each}
+              </div>
+            {/if}
+            {#if x.key === 'reminder' && features.reminder && rem}
+              <div class="pomo reminder">
+                <label>{t('Erinnern um')}<input type="time" bind:value={rem.time} onchange={saveReminder} /></label>
+                <label class="extra"><input type="checkbox" bind:checked={rem.badge} onchange={saveReminder} />
+                  <span>{t('Offene Karten am App-Symbol zeigen')}</span>
+                </label>
+              </div>
+              <div class="pomo-note">
+                {#if !web}
+                  <small class="muted">{t('Die Erinnerung kommt auch, wenn Muisti geschlossen ist.')}</small>
+                {:else if pushState === 'ok'}
+                  <small class="muted">{t('Dieses Gerät bekommt die Erinnerung, auch wenn Muisti geschlossen ist.')}</small>
+                {:else if pushState === 'unsupported'}
+                  {#await push then p}
+                    <small class="muted">{p.needsHomeScreen()
+                      ? t('Auf iPhone und iPad: Muisti erst über „Teilen → Zum Home-Bildschirm“ hinzufügen und von dort öffnen.')
+                      : t('Dieser Browser kann keine Mitteilungen empfangen.')}</small>
+                  {/await}
+                {:else if pushState === 'denied'}
+                  <small class="muted">{t('Mitteilungen sind für Muisti blockiert. Erlaube sie in den Einstellungen des Browsers bzw. des Systems.')}</small>
+                {:else}
+                  <button class="ghost sm" onclick={() => toggleExtra('reminder')}>{t('Auf diesem Gerät erinnern')}</button>
+                  {#if pushState === 'error'}<small class="muted">{t('Das hat nicht geklappt. Bitte später noch einmal versuchen.')}</small>{/if}
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    </section>
+  {/if}
+  </div>
+
+  <div class="panel" role="tabpanel" id="set-account" aria-labelledby="tab-account" hidden={tab !== 'account'}>
   <section>
     <h2>{t('Muisti-Konto')}</h2>
     {#if web}
@@ -595,50 +628,9 @@
     {/if}
   </section>
   {/if}
+  </div>
 
-  {#if web}
-  <section>
-    <h2>{t('Export')}</h2>
-    <p class="muted">{t('Deine ganze Sammlung mit Lernstand und Medien als Datei, zum Beispiel für Anki oder als eigene Sicherung.')}</p>
-    <div class="row"><button class="ghost" onclick={exportAll}>{t('Ganze Sammlung exportieren (.colpkg)')}</button></div>
-  </section>
-  {/if}
-
-  {#if !web}
-  <section>
-    <h2>{t('Sicherungen')}</h2>
-    <p class="muted">{t('Beim Beenden sichert Muisti automatisch. Vor jedem Wiederherstellen und jeder Übernahme wird der aktuelle Stand zusätzlich gesichert.')}</p>
-    {#if prefs}
-      <div class="fields" oninput={savePrefs} onchange={savePrefs}>
-        <label>{t('Höchstens alle (Minuten)')}<input type="number" min="5" bind:value={prefs.backups.minimum_interval_mins} /></label>
-        <label>{t('Tägliche behalten')}<input type="number" min="0" bind:value={prefs.backups.daily} /></label>
-        <label>{t('Wöchentliche behalten')}<input type="number" min="0" bind:value={prefs.backups.weekly} /></label>
-        <label>{t('Monatliche behalten')}<input type="number" min="0" bind:value={prefs.backups.monthly} /></label>
-      </div>
-    {/if}
-    <div class="row">
-      <button class="ghost" disabled={backingUp} onclick={backupNow}>{backingUp ? t('Sichere …') : t('Jetzt sichern')}</button>
-      <button class="ghost" onclick={exportAll}>{t('Ganze Sammlung exportieren (.colpkg)')}</button>
-    </div>
-    {#if backups.length}
-      <table>
-        <thead><tr><th>{t('Sicherung')}</th><th>{t('Größe')}</th><th></th></tr></thead>
-        <tbody>
-          {#each backups as b (b.path)}
-            <tr>
-              <td>{when(b.mtime)}</td>
-              <td class="num muted">{b.size_kb < 1024 ? `${b.size_kb} KB` : `${(b.size_kb / 1024).toFixed(1)} MB`}</td>
-              <td class="w"><button class="ghost sm" onclick={() => restore(b)} onblur={() => (confirmRestore = null)}>{confirmRestore === b.path ? t('Aktuellen Stand ersetzen?') : t('Wiederherstellen')}</button></td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    {:else}
-      <p class="muted small">{t('Noch keine Sicherungen.')}</p>
-    {/if}
-  </section>
-  {/if}
-
+  <div class="panel" role="tabpanel" id="set-claude" aria-labelledby="tab-claude" hidden={tab !== 'claude'}>
   <section>
     <h2>{t('Claude verbinden')}</h2>
     <p class="muted">{web ? t('Einmal einrichten, dann kann Claude deine Karten anlegen, durchsuchen und bearbeiten. Frag danach einfach: „Erstelle 10 Karten zu Integralrechnung im Stapel Analysis II.“') : t('Ein Klick, und Claude kann deine Karten anlegen, durchsuchen und bearbeiten. Frag danach einfach: „Erstelle 10 Karten zu Integralrechnung im Stapel Analysis II.“')}</p>
@@ -693,6 +685,51 @@
       </details>
     {/if}
   </section>
+  </div>
+
+  <div class="panel" role="tabpanel" id="set-data" aria-labelledby="tab-data" hidden={tab !== 'data'}>
+  {#if web}
+  <section>
+    <h2>{t('Export')}</h2>
+    <p class="muted">{t('Deine ganze Sammlung mit Lernstand und Medien als Datei, zum Beispiel für Anki oder als eigene Sicherung.')}</p>
+    <div class="row"><button class="ghost" onclick={exportAll}>{t('Ganze Sammlung exportieren (.colpkg)')}</button></div>
+  </section>
+  {/if}
+
+  {#if !web}
+  <section>
+    <h2>{t('Sicherungen')}</h2>
+    <p class="muted">{t('Beim Beenden sichert Muisti automatisch. Vor jedem Wiederherstellen und jeder Übernahme wird der aktuelle Stand zusätzlich gesichert.')}</p>
+    {#if prefs}
+      <div class="fields" oninput={savePrefs} onchange={savePrefs}>
+        <label>{t('Höchstens alle (Minuten)')}<input type="number" min="5" bind:value={prefs.backups.minimum_interval_mins} /></label>
+        <label>{t('Tägliche behalten')}<input type="number" min="0" bind:value={prefs.backups.daily} /></label>
+        <label>{t('Wöchentliche behalten')}<input type="number" min="0" bind:value={prefs.backups.weekly} /></label>
+        <label>{t('Monatliche behalten')}<input type="number" min="0" bind:value={prefs.backups.monthly} /></label>
+      </div>
+    {/if}
+    <div class="row">
+      <button class="ghost" disabled={backingUp} onclick={backupNow}>{backingUp ? t('Sichere …') : t('Jetzt sichern')}</button>
+      <button class="ghost" onclick={exportAll}>{t('Ganze Sammlung exportieren (.colpkg)')}</button>
+    </div>
+    {#if backups.length}
+      <table>
+        <thead><tr><th>{t('Sicherung')}</th><th>{t('Größe')}</th><th></th></tr></thead>
+        <tbody>
+          {#each backups as b (b.path)}
+            <tr>
+              <td>{when(b.mtime)}</td>
+              <td class="num muted">{b.size_kb < 1024 ? `${b.size_kb} KB` : `${(b.size_kb / 1024).toFixed(1)} MB`}</td>
+              <td class="w"><button class="ghost sm" onclick={() => restore(b)} onblur={() => (confirmRestore = null)}>{confirmRestore === b.path ? t('Aktuellen Stand ersetzen?') : t('Wiederherstellen')}</button></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {:else}
+      <p class="muted small">{t('Noch keine Sicherungen.')}</p>
+    {/if}
+  </section>
+  {/if}
 
   {#if !web}
   <section>
@@ -730,18 +767,16 @@
       {/if}
     {/if}
   </section>
-
   {/if}
 
+  {#if !web}
   <section>
-    <h2>{t('Version')}</h2>
-    <div class="row">
-      <span class="num">Muisti {version}</span>
-      {#if !web}<button class="ghost sm" disabled={checking} onclick={lookForUpdate}>{checking ? t('Suche …') : t('Nach Updates suchen')}</button>{/if}
-    </div>
-    <p class="muted small">{web ? t('Gibt es eine neue Version, erscheint links „Aktualisieren“: ein Klick lädt die Seite neu.') : t('Die App sucht beim Start selbst nach neuen Versionen. Deine Karten bleiben beim Update unberührt.')}</p>
-    <p class="muted small"><a href="https://muisti.de/impressum.html" target="_blank" rel="noopener">{t('Impressum')}</a> · <a href="https://muisti.de/datenschutz.html" target="_blank" rel="noopener">{t('Datenschutz')}</a></p>
+    <h2>{t('Von Anki übernehmen')}</h2>
+    <p class="muted">{t('Bringt deine Anki-Sammlung mit Lernstand in Muisti. Anki vorher schließen.')}</p>
+    <AnkiMigration {notify} hasCards={cardCount > 0} onDone={async () => { await refresh(); await load() }} />
   </section>
+  {/if}
+  </div>
 </div>
 
 <style>
@@ -763,26 +798,45 @@
   .keys dt { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; color: var(--ink-2); }
   .keys dd { margin: 0; }
   h1 { font-size: 26px; font-weight: 750; letter-spacing: -0.02em; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; }
+  .tabs button { flex: none; background: transparent; color: var(--ink-2); border: 0; border-bottom: 2px solid transparent; border-radius: 0; font-weight: 500; }
+  .tabs button.on { color: var(--ink); border-bottom-color: var(--ink); font-weight: 650; }
+  .tabs button:focus-visible { outline-offset: -2px; }
+  .panel:not([hidden]) { display: flex; flex-direction: column; gap: 28px; }
+  .panel > section:first-child { border-top: 0; padding-top: 0; }
   section { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--rule); }
   h2 { font-size: 16px; font-weight: 700; }
   section > p { font-size: 14px; max-width: 65ch; }
   .small { font-size: 13px !important; }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .tour { text-decoration: underline; padding: 0 4px; }
-  .extras { display: flex; flex-direction: column; gap: 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+  .tile { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 10px; transition: background 160ms var(--ease), border-color 160ms var(--ease); }
+  .tile.on { background: var(--paper-2); border-color: var(--rule-2); }
+  .tile > label:last-child { flex: 1; }
+  .tile > label { display: grid; grid-template-columns: 18px 1fr auto; align-content: start; align-items: center; gap: 6px 10px; padding: 14px 16px; font-size: 14px; cursor: pointer; }
+  .tile > label :global(svg) { color: var(--ink-2); }
+  .tile.on > label :global(svg) { color: var(--ink); }
+  .tile > label small { grid-column: 1 / -1; font-size: 13px; }
+  .tile .switch { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 10px; background: var(--rule-2); position: relative; transition: background 160ms var(--ease); }
+  .tile .switch::after { content: ''; position: absolute; inset: 2px auto auto 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); transition: transform 160ms var(--ease); }
+  .tile .switch:checked { background: var(--ink); }
+  .tile .switch:checked::after { transform: translateX(14px); }
+  .tile .switch:focus-visible { border-radius: 10px; }
   .seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 2px; }
   .seg button { background: transparent; color: var(--ink-2); border: 0; height: 30px; padding: 0 12px; font-weight: 500; }
   .seg button.on { background: var(--ink); color: var(--paper); }
   .extra { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
   .extra input { margin-top: 3px; }
+  .extra input, .check input { flex: none; }
   .extra span { display: flex; flex-direction: column; gap: 2px; max-width: 62ch; }
   .extra small { font-size: 13px; }
-  .pomo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin-left: 28px; max-width: 640px; }
+  .pomo { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items: end; gap: 10px 14px; margin: 0 16px; padding: 12px 0 14px; border-top: 1px solid var(--rule-2); }
   .pomo label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
   .reminder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; }
   .reminder input[type='time'] { width: 8.5em; }
   .pomo label.extra { flex-direction: row; align-items: center; gap: 8px; align-self: end; padding-bottom: 6px; }
-  .pomo-note { margin-left: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 62ch; }
+  .pomo-note { padding: 0 16px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .row span { margin-right: 8px; }
   .login { display: flex; gap: 8px; flex-wrap: wrap; }
   .login input { flex: 1 1 200px; }
@@ -807,5 +861,5 @@
   details summary { cursor: pointer; margin-bottom: 8px; }
   .choice b { overflow-wrap: anywhere; }
   @media (hover: none), (max-width: 720px) { .keys-btn { display: none; } }
-  @media (max-width: 720px) { .settings { padding: 20px 16px 40px; gap: 20px; } .row span { overflow-wrap: anywhere; } }
+  @media (max-width: 720px) { .settings { padding: 20px 16px 40px; gap: 20px; } .tabs { gap: 0; justify-content: space-between; } .tabs button { padding: 0 6px; } .row span { overflow-wrap: anywhere; } }
 </style>
